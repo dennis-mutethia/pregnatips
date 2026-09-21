@@ -30,20 +30,22 @@ def message():
                 mother = helper.get_mother(from_lid)
 
                 if mother:
-                    WAHA().send_text(
-                        from_lid, 
-                        "Thank you for your inquiry. One of our support agents will get back to you."
-                    )        
+                    # WAHA().send_text(
+                    #     from_lid, 
+                    #     "Thank you for your inquiry. One of our support agents will get back to you."
+                    # )   
+                    pass     
                     
                 else:
                     week = helper.extract_week(body)
                     logger.info("Extracted week: %s from message: %s", week, body)
 
                     if week is None:
-                        WAHA().send_text(
-                            from_lid,
-                            'Kindly reply with your pregnancy week e.g. "week 15".'
-                        )
+                        # WAHA().send_text(
+                        #     from_lid,
+                        #     'Kindly reply with your pregnancy week e.g. "week 15".'
+                        # )
+                        pass
                     
                     else:
                         helper.create_mother(

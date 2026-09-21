@@ -65,6 +65,22 @@ def create_mother(lid, start_week):
     except psycopg2.Error as db_err:
         logger.exception("Database error inserting into db: %s", db_err)
 
+
+def update_mother_week(lid, new_week):
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+                cursor.execute("""
+                    UPDATE mothers
+                    SET start_week = %s, start_date = CURRENT_DATE
+                    WHERE lid = %s;
+                    """,
+                    (new_week, lid)
+                )
+                db.conn.commit()
+    
+    except psycopg2.Error as db_err:
+        logger.exception("Database error updating db: %s", db_err)
     
 def extract_week(message):
     match = re.search(r'\b(?:week\s*)?(\d{1,2})\b', message.lower())

@@ -34,7 +34,16 @@ def message():
                     #     from_lid, 
                     #     "Thank you for your inquiry. One of our support agents will get back to you."
                     # )   
-                    pass     
+                    
+                    week = helper.extract_week(body)
+                    logger.info("Extracted week: %s from message: %s", week, body)  
+                    if week:
+                        helper.update_mother_week(from_lid, week)
+                        WAHA().send_text(
+                            from_lid,
+                            f"Thank you for updating your pregnancy week to {week}. We will continue sending you relevant tips."
+                        ) 
+                        helper.send_tip_to_mother(mother) 
                     
                 else:
                     week = helper.extract_week(body)

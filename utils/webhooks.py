@@ -26,7 +26,7 @@ def message():
             from_lid = data.get("payload").get("from")
             
             #Added to Group
-            if data.get("event") == "message" and body:  
+            if data.get("event") == "message" and body and '@g.us' not in from_lid:  
                 mother = helper.get_mother(from_lid)
 
                 if mother:

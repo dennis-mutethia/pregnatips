@@ -8,6 +8,7 @@ import re
 import psycopg2
 
 from utils.db import Db
+from utils.waha import WAHA
 
 # Configure logging for debugging and monitoring
 logging.basicConfig(level=logging.INFO)
@@ -22,7 +23,7 @@ def get_active_mothers():
                     FROM mothers
                     WHERE start_date IS NOT NULL
                     AND active = TRUE;
-                    """,
+                    """
                 )
                 return cursor.fetchall()
     
@@ -39,7 +40,7 @@ def get_mother(lid):
                     FROM mothers
                     WHERE lid = %s;
                     """,
-                    (lid,),
+                    (lid,)
                 )
                 return cursor.fetchone()
     
@@ -55,15 +56,14 @@ def create_mother(lid, start_week):
                 cursor.execute("""
                     INSERT INTO mothers (lid, start_week, start_date)
                     VALUES (%s, %s, %s)
-                    RETURNING lid;
+                    ON CONFLICT (lid) DO NOTHING;
                     """,
-                    (lid, start_week, date.today()),
+                    (lid, start_week, date.today())
                 )
-                return cursor.fetchone()
+                db.conn.commit()
     
     except psycopg2.Error as db_err:
         logger.exception("Database error inserting into db: %s", db_err)
-        return None    
 
     
 def extract_week(message):
@@ -94,7 +94,7 @@ def get_tip(day):
                     FROM tips
                     WHERE day = %s;
                     """,
-                    (day,),
+                    (day,)
                 )
                 return cursor.fetchone()
     
@@ -104,9 +104,26 @@ def get_tip(day):
     
 
 def get_tip_for_mother(mother):
+    #lid, start_week, start_date
     day = get_current_day(
-        mother["start_week"],
-        mother["start_date"]
+        mother[1],  # mother["start_week"]
+        mother[2]   # mother["start_date"]
     )
 
-    return get_tip(day)
+    tip = get_tip(day)
+    return tip[0] if tip else None
+
+
+def send_tip_to_mother(mother):
+    tip = get_tip_for_mother(mother)
+
+    if tip:
+        print(
+            mother[0],  # mother["lid"]
+            tip
+        )
+        
+        WAHA().send_text(
+            mother[0],  # mother["lid"]
+            tip
+        )

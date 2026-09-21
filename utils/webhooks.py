@@ -1,5 +1,5 @@
 
-import json
+
 import logging
 
 from dotenv import load_dotenv
@@ -20,7 +20,7 @@ def message():
         # Process the incoming request
         if request.method == 'POST':
             data = request.get_json() 
-            logger.info(json.dumps(data))   
+            # logger.info(json.dumps(data))   
             
             body = data.get("payload").get("body")
             from_lid = data.get("payload").get("from")
@@ -60,10 +60,9 @@ We will send you daily pregnancy tips covering diet, nutrition, medications, war
 These tips are for general education and DO NOT replace advice from a qualified healthcare professional."""
                 )
 
-                        # WAHA(me_lid).send_text(
-                        #     from_lid,
-                        #     "You will receive your first tip shortly."
-                        # )
+                        mother = helper.get_mother(from_lid)
+                        if mother:
+                            helper.send_tip_to_mother(mother)
 
     except Exception as e:
         # Handle any errors

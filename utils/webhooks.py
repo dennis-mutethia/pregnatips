@@ -37,8 +37,8 @@ def message():
                     
                 else:
                     week = helper.extract_week(body)
-                    logger.info(f"Extracted week: {week} from message: {body}")
-                    
+                    logger.info("Extracted week: %s from message: %s", week, body)
+
                     if week is None:
                         WAHA().send_text(
                             from_lid,

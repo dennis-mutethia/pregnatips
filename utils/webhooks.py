@@ -20,7 +20,7 @@ def message():
         # Process the incoming request
         if request.method == 'POST':
             data = request.get_json() 
-            # logger.info(json.dumps(data))   
+            logger.info(json.dumps(data))   
             
             body = data.get("payload").get("body")
             from_lid = data.get("payload").get("from")

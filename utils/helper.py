@@ -23,7 +23,8 @@ def deactivate_mother(lid):
                 cursor.execute("""
                     UPDATE mothers 
                     SET active = FALSE 
-                    WHERE lid = %s", (lid,))
+                    WHERE lid = %s
+                """, (lid,))
                 db.conn.commit()
         
     except psycopg2.Error as db_err:

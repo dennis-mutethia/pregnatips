@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 def deactivate_mother(lid):
-    conn = get_connection()  # use whatever you already use in this file
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:

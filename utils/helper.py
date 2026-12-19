@@ -14,6 +14,22 @@ from utils.waha import WAHA
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
+def deactivate_mother(lid):
+    conn = get_connection()  # use whatever you already use in this file
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+                cursor.execute("""
+                    UPDATE mothers 
+                    SET active = FALSE 
+                    WHERE lid = %s", (lid,))
+                db.conn.commit()
+        
+    except psycopg2.Error as db_err:
+        logger.exception("Database error updating mother: %s", db_err)
+
+
 def get_active_mothers():
     try:
         with Db() as db:
@@ -54,14 +70,17 @@ def create_mother(lid, start_week):
         with Db() as db:
             with db.conn.cursor() as cursor:
                 cursor.execute("""
-                    INSERT INTO mothers (lid, start_week, start_date)
-                    VALUES (%s, %s, %s)
-                    ON CONFLICT (lid) DO NOTHING;
+                    INSERT INTO mothers (lid, start_week, start_date, active)
+                    VALUES (%s, %s, %s, TRUE)
+                    ON CONFLICT (lid) DO UPDATE
+                    SET active = TRUE,
+                        start_week = EXCLUDED.start_week,
+                        start_date = EXCLUDED.start_date;
                     """,
                     (lid, start_week, date.today())
                 )
                 db.conn.commit()
-    
+
     except psycopg2.Error as db_err:
         logger.exception("Database error inserting into db: %s", db_err)
 
@@ -72,7 +91,7 @@ def update_mother_week(lid, new_week):
             with db.conn.cursor() as cursor:
                 cursor.execute("""
                     UPDATE mothers
-                    SET start_week = %s, start_date = CURRENT_DATE
+                    SET active=TRUE, start_week = %s, start_date = CURRENT_DATE
                     WHERE lid = %s;
                     """,
                     (new_week, lid)

@@ -1,8 +1,10 @@
 name: Daily PregnaTips
 
 on:
-  schedule: daily around 8am
-    
+  schedule:
+    - cron: "0 6 * * *"
+      timezone: "Africa/Nairobi"
+
   workflow_dispatch:
 
 jobs:

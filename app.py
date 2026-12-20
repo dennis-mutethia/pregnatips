@@ -5,7 +5,7 @@ from datetime import datetime
 from flask import Flask, render_template
 from dotenv import load_dotenv
 
-from utils import webhooks
+from utils import webhooks, helper
 
 # Load environment variables
 load_dotenv()
@@ -26,9 +26,8 @@ app.jinja_env.globals['now'] = datetime.now
 
 # Routes
 @app.route('/')
-def index():   
-    return render_template('index.html')
-
+def index():  
+    return render_template('index.html', stats=helper.get_dashboard_stats())
 
 @app.route('/webhooks/message', methods=['POST'])
 def handle_webhook_message():

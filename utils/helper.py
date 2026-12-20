@@ -254,12 +254,19 @@ def send_tip_to_mother(mother):
     tip = get_tip_for_mother(mother)
 
     if tip:
-        print(
-            mother[0],  # mother["lid"]
-            tip
+        start_week = mother[1]
+        start_date = mother[2]
+
+        days_elapsed = (date.today() - start_date).days
+        current_day = (start_week - 1) * 7 + days_elapsed + 1
+        current_week = (current_day - 1) // 7 + 1
+
+        message = (
+            f"*Day {current_day} · Week {current_week}*\n"
+            f"{tip}"
         )
-        
+
         WAHA().send_text(
-            mother[0],  # mother["lid"]
-            tip
+            mother[0],
+            message
         )

@@ -2,7 +2,7 @@
 
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 import re
 
 import psycopg2
@@ -14,6 +14,99 @@ from utils.waha import WAHA
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
+TOTAL_TIP_DAYS = 42 * 7  # 294
+
+
+def get_dashboard_stats():
+    """Aggregate, anonymous numbers for the dashboard. No phone numbers leave this function."""
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+                # Totals
+                cursor.execute("""
+                    SELECT
+                        COUNT(*),
+                        COUNT(*) FILTER (WHERE active),
+                        COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days'),
+                        COUNT(*) FILTER (WHERE created_at::date = CURRENT_DATE)
+                    FROM mothers;
+                """)
+                total, active, new_7d, new_today = cursor.fetchone()
+
+                # Sign-ups per day, last 14 days
+                cursor.execute("""
+                    SELECT created_at::date AS d, COUNT(*)
+                    FROM mothers
+                    WHERE created_at::date >= CURRENT_DATE - INTERVAL '13 days'
+                    GROUP BY d;
+                """)
+                by_day = {row[0]: row[1] for row in cursor.fetchall()}
+
+                # Active mothers (for current week + tips due today)
+                cursor.execute("""
+                    SELECT start_week, start_date
+                    FROM mothers
+                    WHERE active = TRUE AND start_date IS NOT NULL;
+                """)
+                active_rows = cursor.fetchall()
+
+                # Tip library
+                cursor.execute("SELECT day FROM tips;")
+                tip_days = {row[0] for row in cursor.fetchall()}
+
+    except psycopg2.Error as db_err:
+        logger.exception("Database error building dashboard stats: %s", db_err)
+        return None
+
+    today = date.today()
+
+    # Sign-ups chart
+    signups = []
+    for i in range(13, -1, -1):
+        d = today - timedelta(days=i)
+        signups.append({
+            "label": d.strftime("%d %b"),
+            "short": d.strftime("%d") if i % 2 == 0 else "",
+            "count": by_day.get(d, 0),
+        })
+
+    # Current week / trimester / tips due
+    week_counts = {w: 0 for w in range(1, 43)}
+    trimesters = {"first": 0, "second": 0, "third": 0}
+    tips_due_today = 0
+
+    for start_week, start_date in active_rows:
+        elapsed = (today - start_date).days
+        day = (start_week * 7) + elapsed          # same formula as get_current_day()
+        week = min(42, max(1, start_week + elapsed // 7))
+        week_counts[week] += 1
+
+        if week <= 13:
+            trimesters["first"] += 1
+        elif week <= 27:
+            trimesters["second"] += 1
+        else:
+            trimesters["third"] += 1
+
+        if day in tip_days:
+            tips_due_today += 1
+
+    tips_total = len(tip_days)
+
+    return {
+        "total": total,
+        "active": active,
+        "new_7d": new_7d,
+        "new_today": new_today,
+        "tips_due_today": tips_due_today,
+        "tips_total": tips_total,
+        "tips_coverage": min(100, tips_total / TOTAL_TIP_DAYS * 100),
+        "retention": (active / total * 100) if total else 0,
+        "trimesters": trimesters,
+        "weeks": [{"week": w, "count": c} for w, c in week_counts.items()],
+        "signups": signups,
+    }
 
 def deactivate_mother(lid):
     try:

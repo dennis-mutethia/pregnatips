@@ -58,15 +58,14 @@ def message():
                 if mother:
                     # Existing subscriber updating their week
                     if week:
-                        helper.update_mother_week(from_lid, week)
+                        mother = helper.update_mother_week(from_lid, week)
                         WAHA().send_text(
                             from_lid,
                             f"Thank you for updating your pregnancy week to {week}. "
                             "We will continue sending you relevant tips."
                         )
                                        
-                        updated_mother = helper.get_mother(from_lid)
-                        helper.send_tip_to_mother(updated_mother)
+                        helper.send_tip_to_mother(mother)
 
                 else:
                     # New (or previously unsubscribed) user

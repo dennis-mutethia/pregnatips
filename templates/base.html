@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Pregnatips – Daily Health Tips for a Healthy Pregnancy{% endblock %}</title>
+  <meta name="description" content="Free daily pregnancy tips on WhatsApp. Simple, practical and reliable guidance for every expectant mother in Kenya.">
+  <meta name="theme-color" content="#3A1D3F">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💗</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --plum: #3A1D3F;
+      --plum-soft: #5B3A60;
+      --rose: #C93D74;
+      --rose-dark: #A82C5C;
+      --blush: #FCEFF3;
+      --lilac: #EFE6F4;
+      --leaf: #1F7A5C;
+      --wa: #25D366;
+      --paper: #FFFBFC;
+      --ink: #2A1630;
+      --muted: #6E5A73;
+      --line: #E8D9EA;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--paper); color: var(--ink);
+      font-family: 'Figtree', system-ui, sans-serif; font-size: 17px; line-height: 1.6;
+    }
+    h1, h2, h3 { font-family: 'Bricolage Grotesque', sans-serif; line-height: 1.12; margin: 0 0 .5em; letter-spacing: -.01em; color: var(--plum); }
+    h1 { font-size: clamp(2.4rem, 6vw, 4rem); font-weight: 800; }
+    h2 { font-size: clamp(1.7rem, 3.6vw, 2.4rem); font-weight: 700; }
+    h3 { font-size: 1.15rem; font-weight: 700; }
+    p { margin: 0 0 1em; max-width: 68ch; }
+    a { color: var(--rose-dark); }
+    :focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; border-radius: 4px; }
+    .wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+    .muted { color: var(--muted); }
+
+    /* nav */
+    .nav { background: var(--plum); color: #fff; position: sticky; top: 0; z-index: 20; }
+    .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 64px; }
+    .brand { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.35rem; color: #fff; text-decoration: none; }
+    .nav ul { list-style: none; display: flex; gap: 1.4rem; margin: 0; padding: 0; align-items: center; flex-wrap: wrap; }
+    .nav a:not(.brand):not(.btn) { color: #E9D8EC; text-decoration: none; font-weight: 500; font-size: .95rem; }
+    .nav a:not(.brand):not(.btn):hover { color: #fff; }
+    @media (max-width: 720px) { .nav .hide-sm { display: none; } }
+
+    .btn {
+      display: inline-block; padding: .8rem 1.4rem; border-radius: 999px; font-weight: 600;
+      text-decoration: none; background: var(--rose); color: #fff; border: 2px solid var(--rose); font-size: .98rem;
+    }
+    .btn:hover { background: var(--rose-dark); border-color: var(--rose-dark); }
+    .btn.wa { background: var(--wa); border-color: var(--wa); color: #07331A; }
+    .btn.wa:hover { background: #1EBE5A; border-color: #1EBE5A; }
+    .btn.ghost { background: transparent; color: var(--plum); border-color: var(--plum); }
+    .btn.ghost:hover { background: var(--plum); color: #fff; }
+    .btn.sm { padding: .5rem 1rem; font-size: .9rem; }
+
+    section { padding: 4.5rem 0; }
+    .section-head { margin-bottom: 2rem; }
+
+    /* footer */
+    footer { background: var(--plum); color: #D9C3DD; padding: 3rem 0 2rem; font-size: .95rem; }
+    footer a { color: #fff; }
+    footer .cols { display: flex; flex-wrap: wrap; gap: 2rem; justify-content: space-between; margin-bottom: 1.5rem; }
+    footer .links { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+    footer small { display: block; opacity: .8; max-width: 70ch; }
+
+    /* legal pages */
+    .legal { padding: 3.5rem 0 5rem; }
+    .legal .doc { max-width: 760px; }
+    .legal h2 { font-size: 1.35rem; margin-top: 2.2rem; }
+    .legal li { margin-bottom: .45rem; }
+    .legal .stamp { color: var(--muted); font-size: .95rem; }
+    .callout { background: var(--blush); border-left: 5px solid var(--rose); padding: 1rem 1.25rem; border-radius: 0 10px 10px 0; margin: 1.5rem 0; }
+
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="{{ url_for('index') }}">Pregnatips 💗</a>
+      <nav aria-label="Main">
+        <ul>
+          <li class="hide-sm"><a href="{{ url_for('index') }}#dashboard">Dashboard</a></li>
+          <li class="hide-sm"><a href="{{ url_for('index') }}#about">About</a></li>
+          <li class="hide-sm"><a href="{{ url_for('index') }}#partners">For hospitals</a></li>
+          <li><a class="btn wa sm" href="https://wa.me/254739412921?text=Week%208" target="_blank" rel="noopener">Join free</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="cols">
+        <div>
+          <strong style="color:#fff;font-family:'Bricolage Grotesque',sans-serif;font-size:1.2rem;">Pregnatips 💗</strong><br>
+          Healthy Mama, Happy Baby!
+        </div>
+        <div class="links">
+          <a href="{{ url_for('index') }}#about">About</a>
+          <a href="{{ url_for('terms_route') }}">Terms of Service</a>
+          <a href="{{ url_for('privacy_route') }}">Privacy Policy</a>
+          <a href="https://wa.me/254739412921" target="_blank" rel="noopener">WhatsApp 0739 412 921</a>
+        </div>
+      </div>
+      <small>Pregnatips shares general health information and is not a substitute for professional medical advice, diagnosis or treatment. In an emergency, go to the nearest health facility.</small>
+      <small style="margin-top:.6rem;">© {{ now().year }} Pregnatips, operated by Mobiclick Systems, Nairobi, Kenya.</small>
+    </div>
+  </footer>
+</body>
+</html>

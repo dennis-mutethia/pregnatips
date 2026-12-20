@@ -91,15 +91,23 @@ def update_mother_week(lid, new_week):
             with db.conn.cursor() as cursor:
                 cursor.execute("""
                     UPDATE mothers
-                    SET active=TRUE, start_week = %s, start_date = CURRENT_DATE
-                    WHERE lid = %s;
+                    SET active = TRUE,
+                        start_week = %s,
+                        start_date = CURRENT_DATE
+                    WHERE lid = %s
+                    RETURNING lid, start_week, start_date;
                     """,
                     (new_week, lid)
                 )
+
+                mother = cursor.fetchone()
                 db.conn.commit()
-    
+
+                return mother
+
     except psycopg2.Error as db_err:
-        logger.exception("Database error updating db: %s", db_err)
+        logger.exception("Database error updating mother: %s", db_err)
+        return None
     
 def extract_week(message):
     match = re.search(r'\b(?:week\s*)?(\d{1,2})\b', message.lower())

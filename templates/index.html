@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+
+{% block head %}
+<style>
+  /* hero */
+  .hero { background: linear-gradient(180deg, var(--blush) 0%, var(--paper) 100%); padding: 4rem 0 5rem; }
+  .hero .wrap { display: grid; grid-template-columns: 1.15fr .85fr; gap: 3rem; align-items: center; }
+  .hero p.lead { font-size: 1.2rem; color: var(--plum-soft); }
+  .hero .actions { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: 1.6rem; }
+  .hero .note { margin-top: 1rem; font-size: .92rem; color: var(--muted); }
+  @media (max-width: 860px) { .hero .wrap { grid-template-columns: 1fr; } }
+
+  /* WhatsApp chat mock */
+  .phone { background: #0F2A24; border-radius: 34px; padding: 12px; max-width: 340px; margin-inline: auto; box-shadow: 0 24px 50px -18px rgba(58,29,63,.55); }
+  .screen { background: #ECE5DD; border-radius: 24px; overflow: hidden; }
+  .chat-top { background: #1F5F4F; color: #fff; padding: .8rem 1rem; font-weight: 600; font-size: .98rem; display: flex; align-items: center; gap: .6rem; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--rose); display: grid; place-items: center; font-size: 1rem; }
+  .chat-body { padding: 1rem .8rem 1.2rem; display: flex; flex-direction: column; gap: .55rem; font-size: .93rem; line-height: 1.45; }
+  .bubble { padding: .55rem .75rem; border-radius: 12px; max-width: 86%; box-shadow: 0 1px 1px rgba(0,0,0,.12); }
+  .bubble.me { background: #DCF8C6; align-self: flex-end; border-top-right-radius: 3px; }
+  .bubble.bot { background: #fff; align-self: flex-start; border-top-left-radius: 3px; }
+  .bubble time { display: block; text-align: right; font-size: .68rem; color: #7A7A7A; margin-top: .2rem; }
+
+  /* dashboard */
+  #dashboard { background: var(--plum); color: #fff; }
+  #dashboard h2 { color: #fff; }
+  #dashboard .sub { color: #D9C3DD; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 2rem 0; }
+  .kpi { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 1.2rem; }
+  .kpi .num { font-family: 'Bricolage Grotesque', sans-serif; font-size: 2.6rem; font-weight: 800; line-height: 1; }
+  .kpi .lbl { margin-top: .5rem; color: #D9C3DD; font-size: .93rem; }
+  .kpi.hl .num { color: #8FF0C0; }
+  @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .panel { background: var(--paper); color: var(--ink); border-radius: 14px; padding: 1.5rem; }
+  .panel.wide { grid-column: 1 / -1; }
+  .panel h3 { margin-bottom: .2rem; }
+  .panel .cap { color: var(--muted); font-size: .9rem; margin-bottom: 1.2rem; }
+  @media (max-width: 860px) { .panels { grid-template-columns: 1fr; } }
+
+  /* bars */
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 160px; border-bottom: 2px solid var(--line); }
+  .bars .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-width: 0; }
+  .bars .bar { background: var(--rose); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .bars .bar.t1 { background: #E58FB0; }
+  .bars .bar.t2 { background: var(--rose); }
+  .bars .bar.t3 { background: var(--plum-soft); }
+  .axis { display: flex; gap: 4px; font-size: .72rem; color: var(--muted); margin-top: .35rem; }
+  .axis span { flex: 1; text-align: center; min-width: 0; overflow: hidden; }
+  .legend { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: .88rem; margin-top: 1rem; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: .4rem; vertical-align: -1px; }
+
+  /* trimester split */
+  .tri { display: flex; height: 38px; border-radius: 10px; overflow: hidden; background: var(--lilac); }
+  .tri div { display: grid; place-items: center; color: #fff; font-weight: 600; font-size: .85rem; min-width: 0; }
+  .tri-list { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .5rem; }
+  .tri-list li { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: .4rem; }
+
+  .meter { height: 14px; background: var(--lilac); border-radius: 999px; overflow: hidden; margin: .6rem 0 .4rem; }
+  .meter span { display: block; height: 100%; background: var(--leaf); border-radius: 999px; }
+
+  .empty { color: var(--muted); padding: 1rem 0; }
+  .asof { margin-top: 1.2rem; font-size: .85rem; color: #D9C3DD; }
+
+  /* about */
+  .topics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; margin: 2rem 0; }
+  .topic { border-top: 4px solid var(--rose); padding-top: .9rem; }
+  .topic:nth-child(2) { border-color: var(--leaf); }
+  .topic:nth-child(3) { border-color: var(--plum-soft); }
+  .topic:nth-child(4) { border-color: #E58FB0; }
+  .topic p { font-size: .96rem; color: var(--muted); }
+  @media (max-width: 860px) { .topics { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .topics { grid-template-columns: 1fr; } }
+  .mission { background: var(--lilac); border-radius: 16px; padding: 2rem; }
+  .mission p { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.5rem; line-height: 1.3; color: var(--plum); margin: 0; }
+
+  /* steps */
+  .steps { background: var(--blush); }
+  .steps ol { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; counter-reset: s; }
+  .steps li { counter-increment: s; background: #fff; border-radius: 14px; padding: 1.4rem; border: 1px solid var(--line); }
+  .steps li::before { content: counter(s); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--plum); color: #fff; font-weight: 700; margin-bottom: .8rem; }
+  .steps li p { color: var(--muted); font-size: .96rem; margin: 0; }
+  @media (max-width: 760px) { .steps ol { grid-template-columns: 1fr; } }
+  .code { display: inline-block; background: var(--plum); color: #fff; padding: .15rem .6rem; border-radius: 6px; font-weight: 600; }
+
+  /* partners */
+  .partners .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: start; }
+  .partners ul { padding-left: 1.2rem; }
+  .partners li { margin-bottom: .6rem; }
+  @media (max-width: 860px) { .partners .wrap { grid-template-columns: 1fr; gap: 1.5rem; } }
+
+  .cta { background: var(--plum); color: #fff; text-align: center; }
+  .cta h2 { color: #fff; }
+  .cta p { margin-inline: auto; color: #D9C3DD; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set s = stats if stats else None %}
+
+<!-- Hero -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>A pregnancy tip on WhatsApp, every day.</h1>
+      <p class="lead">Pregnatips sends simple, practical advice on health, nutrition, hygiene and self-care, matched to the exact week of your pregnancy. Free, with no app to install.</p>
+      <div class="actions">
+        <a class="btn wa" href="https://wa.me/254739412921?text=Week%208" target="_blank" rel="noopener">Join on WhatsApp</a>
+        <a class="btn ghost" href="#dashboard">See live numbers</a>
+      </div>
+      <p class="note">Send your pregnancy week to <strong>0739 412 921</strong>. Example: "Week 8"</p>
+    </div>
+
+    <div class="phone" aria-label="Example WhatsApp conversation">
+      <div class="screen">
+        <div class="chat-top"><span class="avatar">💗</span> Pregnatips</div>
+        <div class="chat-body">
+          <div class="bubble me">Week 8<time>07:02</time></div>
+          <div class="bubble bot">Welcome to Pregnatips 💗 You'll receive one tip every day, starting from week 8. Healthy Mama, Happy Baby!<time>07:02</time></div>
+          <div class="bubble bot"><strong>Day 57 · Week 8</strong><br>Small, frequent meals can ease morning sickness. Keep dry crackers or a banana by your bed and nibble before you stand up.<time>07:00 next day</time></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Dashboard -->
+<section id="dashboard">
+  <div class="wrap">
+    <h2>Pregnatips at a glance</h2>
+    <p class="sub">Live figures from the Pregnatips database. Only totals are shown, never phone numbers or personal details.</p>
+
+    {% if s %}
+    <div class="kpis">
+      <div class="kpi hl"><div class="num">{{ '{:,}'.format(s.active) }}</div><div class="lbl">Mothers receiving daily tips</div></div>
+      <div class="kpi"><div class="num">{{ '{:,}'.format(s.total) }}</div><div class="lbl">Mothers registered to date</div></div>
+      <div class="kpi"><div class="num">{{ '{:,}'.format(s.new_7d) }}</div><div class="lbl">Joined in the last 7 days</div></div>
+      <div class="kpi"><div class="num">{{ '{:,}'.format(s.tips_due_today) }}</div><div class="lbl">Tips scheduled for today</div></div>
+    </div>
+
+    <div class="panels">
+      <div class="panel wide">
+        <h3>New mothers, last 14 days</h3>
+        <p class="cap">{{ s.new_today }} joined today.</p>
+        {% set peak = [1, (s.signups | map(attribute='count') | max)] | max %}
+        <div class="bars" role="img" aria-label="Daily sign-ups for the last 14 days">
+          {% for d in s.signups %}
+          <div class="col" title="{{ d.label }}: {{ d.count }}">
+            <div class="bar" style="height: {{ (d.count / peak * 100) | round(1) }}%"></div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="axis">{% for d in s.signups %}<span>{{ d.short }}</span>{% endfor %}</div>
+      </div>
+
+      <div class="panel">
+        <h3>Where mothers are in pregnancy</h3>
+        <p class="cap">Active mothers by current trimester.</p>
+        {% if s.active > 0 %}
+        <div class="tri" role="img" aria-label="Trimester split">
+          {% if s.trimesters.first %}<div style="width: {{ s.trimesters.first / s.active * 100 }}%; background:#E58FB0">{{ (s.trimesters.first / s.active * 100) | round | int }}%</div>{% endif %}
+          {% if s.trimesters.second %}<div style="width: {{ s.trimesters.second / s.active * 100 }}%; background:var(--rose)">{{ (s.trimesters.second / s.active * 100) | round | int }}%</div>{% endif %}
+          {% if s.trimesters.third %}<div style="width: {{ s.trimesters.third / s.active * 100 }}%; background:var(--plum-soft)">{{ (s.trimesters.third / s.active * 100) | round | int }}%</div>{% endif %}
+        </div>
+        <ul class="tri-list">
+          <li><span>First trimester (weeks 1–13)</span><strong>{{ s.trimesters.first }}</strong></li>
+          <li><span>Second trimester (weeks 14–27)</span><strong>{{ s.trimesters.second }}</strong></li>
+          <li><span>Third trimester (weeks 28–42)</span><strong>{{ s.trimesters.third }}</strong></li>
+        </ul>
+        {% else %}
+        <p class="empty">No active mothers yet. Numbers appear after the first sign-up.</p>
+        {% endif %}
+      </div>
+
+      <div class="panel">
+        <h3>Tip library</h3>
+        <p class="cap">One tip for each of the 294 days from week 1 to week 42.</p>
+        <div class="meter" role="img" aria-label="Tip library coverage"><span style="width: {{ s.tips_coverage }}%"></span></div>
+        <p><strong>{{ s.tips_total }} of 294</strong> days have a tip written ({{ s.tips_coverage | round | int }}%).</p>
+        <h3 style="margin-top:1.4rem">Retention</h3>
+        <p class="cap">Mothers still subscribed out of everyone who has joined.</p>
+        <div class="meter"><span style="width: {{ s.retention }}%"></span></div>
+        <p><strong>{{ s.retention | round | int }}%</strong> still active.</p>
+      </div>
+
+      <div class="panel wide">
+        <h3>Active mothers by current week</h3>
+        <p class="cap">Each bar is one pregnancy week, from 1 to 42.</p>
+        {% set wpeak = [1, (s.weeks | map(attribute='count') | max)] | max %}
+        <div class="bars" role="img" aria-label="Active mothers by pregnancy week">
+          {% for w in s.weeks %}
+          <div class="col" title="Week {{ w.week }}: {{ w.count }}">
+            <div class="bar {{ 't1' if w.week <= 13 else ('t2' if w.week <= 27 else 't3') }}" style="height: {{ (w.count / wpeak * 100) | round(1) }}%"></div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="axis">{% for w in s.weeks %}<span>{{ w.week if (w.week == 1 or w.week % 6 == 0) else '' }}</span>{% endfor %}</div>
+        <div class="legend">
+          <span><i style="background:#E58FB0"></i>First trimester</span>
+          <span><i style="background:var(--rose)"></i>Second trimester</span>
+          <span><i style="background:var(--plum-soft)"></i>Third trimester</span>
+        </div>
+      </div>
+    </div>
+    <p class="asof">Updated {{ now().strftime('%d %B %Y, %H:%M') }}</p>
+    {% else %}
+    <div class="panel" style="margin-top:2rem"><p class="empty">Live figures are temporarily unavailable. Please refresh in a moment.</p></div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- About -->
+<section id="about">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>About Pregnatips 💗</h2>
+      <p>Your trusted companion throughout your pregnancy journey. Pregnatips supports expectant mothers with simple, practical and informative daily pregnancy tips, sent to the phone they already use every day.</p>
+    </div>
+
+    <div class="topics">
+      <div class="topic"><h3>Pregnancy health</h3><p>Tips for maintaining a healthy pregnancy and taking care of yourself and your baby.</p></div>
+      <div class="topic"><h3>Nutrition &amp; diet</h3><p>Guidance on healthy eating, essential nutrients and good dietary habits.</p></div>
+      <div class="topic"><h3>Hygiene &amp; self-care</h3><p>Practical advice on personal hygiene, comfort and maternal wellbeing.</p></div>
+      <div class="topic"><h3>Pregnancy journey</h3><p>Useful insights to help you understand and navigate each stage of pregnancy.</p></div>
+    </div>
+
+    <div class="mission">
+      <h3>Our mission</h3>
+      <p>To make reliable pregnancy information simple, accessible and available to every expectant mother, one day at a time.</p>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section class="steps" id="join">
+  <div class="wrap">
+    <h2>Join in under a minute. It's free.</h2>
+    <ol>
+      <li><h3>Open WhatsApp</h3><p>Start a chat with <strong>0739 412 921</strong>, or tap the Join button on this page.</p></li>
+      <li><h3>Send your week</h3><p>Type your current pregnancy week, for example <span class="code">Week 8</span>.</p></li>
+      <li><h3>Get a tip each day</h3><p>A new tip arrives every day, matched to how far along you are. Update your week any time by sending a new one.</p></li>
+    </ol>
+    <p style="margin-top:2rem"><a class="btn wa" href="https://wa.me/254739412921?text=Week%208" target="_blank" rel="noopener">Join Pregnatips on WhatsApp</a></p>
+  </div>
+</section>
+
+<!-- Partners -->
+<section class="partners" id="partners">
+  <div class="wrap">
+    <div>
+      <h2>For hospitals, clinics and partners</h2>
+      <p>Pregnatips gives your facility a way to stay in touch with mothers between clinic visits, on the channel they already check daily.</p>
+      <a class="btn ghost" href="https://wa.me/254739412921?text=Partnership%20enquiry" target="_blank" rel="noopener">Start a conversation</a>
+    </div>
+    <div>
+      <ul>
+        <li><strong>Reach.</strong> WhatsApp works on any smartphone and needs no download.</li>
+        <li><strong>Consistent messaging.</strong> Every mother receives the same vetted advice for her week of pregnancy.</li>
+        <li><strong>Free for mothers.</strong> No cost to join and no app to install.</li>
+        <li><strong>Privacy first.</strong> We store only a WhatsApp ID and pregnancy week. See our <a href="{{ url_for('privacy_route') }}">Privacy Policy</a>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>Healthy Mama, Happy Baby! ❤️</h2>
+    <p>Pregnatips – Daily Health Tips for a Healthy Pregnancy.</p>
+    <a class="btn wa" href="https://wa.me/254739412921?text=Week%208" target="_blank" rel="noopener">Join free on WhatsApp</a>
+  </div>
+</section>
+{% endblock %}

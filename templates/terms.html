@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Terms of Service – Pregnatips{% endblock %}
+
+{% block content %}
+<section class="legal">
+  <div class="wrap">
+    <div class="doc">
+      <h1 style="font-size:clamp(2rem,5vw,3rem)">Terms of Service</h1>
+      <p class="stamp">Last updated {{ now().strftime('%d %B %Y') }}</p>
+
+      <p>Welcome to Pregnatips. By sending a message to our WhatsApp number or using this website, you agree to these terms. If you do not agree, please do not use the service.</p>
+
+      <div class="callout"><strong>Important:</strong> Pregnatips shares general health information only. It is not medical advice. Always speak to a doctor, midwife or other qualified health worker about your own pregnancy.</div>
+
+      <h2>1. About the service</h2>
+      <p>Pregnatips is a free service operated by Mobiclick Systems in Nairobi, Kenya. It sends daily pregnancy tips to your WhatsApp number, matched to the pregnancy week you give us.</p>
+
+      <h2>2. Who can use it</h2>
+      <p>The service is meant for expectant mothers and their families. You must be old enough to use WhatsApp in your country, or have a parent or guardian's permission.</p>
+
+      <h2>3. How to join, change or leave</h2>
+      <ul>
+        <li><strong>Join:</strong> send your pregnancy week (for example "Week 8") to 0739 412 921.</li>
+        <li><strong>Change your week:</strong> send a new week at any time and your tips will continue from there.</li>
+        <li><strong>Leave:</strong> message us asking to stop and we will deactivate your subscription and stop sending tips.</li>
+      </ul>
+
+      <h2>4. Not medical advice</h2>
+      <p>The tips are written to inform and support you. They do not diagnose, treat or replace care from a health professional, and they cannot account for your personal medical history.</p>
+      <ul>
+        <li>Do not delay or ignore professional advice because of something you read in a tip.</li>
+        <li>If you have severe pain, heavy bleeding, reduced baby movements, severe headaches, fits or any other danger sign, go to the nearest health facility immediately.</li>
+        <li>In an emergency, call your local emergency number or go to the nearest hospital.</li>
+      </ul>
+
+      <h2>5. Your responsibilities</h2>
+      <ul>
+        <li>Give accurate information, such as your pregnancy week.</li>
+        <li>Use the service only for yourself or for someone who has agreed to receive messages.</li>
+        <li>Do not misuse the service, send abusive or unlawful messages, or try to disrupt or gain unauthorised access to our systems.</li>
+      </ul>
+
+      <h2>6. Messages and costs</h2>
+      <p>Pregnatips is free. Standard data charges from your mobile provider or WhatsApp may apply. We send roughly one tip per day. We may also send occasional service messages, such as confirming your sign-up.</p>
+
+      <h2>7. Accuracy and availability</h2>
+      <p>We work to keep our content reliable, but we do not guarantee that every tip is complete, current or suitable for your situation. The service depends on WhatsApp and other providers, so it may be delayed, interrupted or changed without notice.</p>
+
+      <h2>8. Limitation of liability</h2>
+      <p>To the fullest extent allowed by law, Pregnatips and Mobiclick Systems are not liable for any loss, injury or damage arising from your use of, or reliance on, the service or its content. Nothing in these terms limits any right you have under Kenyan law that cannot be limited.</p>
+
+      <h2>9. Intellectual property</h2>
+      <p>The tips, text, branding and website are owned by or licensed to Mobiclick Systems. You may use them for your own personal, non-commercial use. Please do not copy, resell or republish them without our written permission.</p>
+
+      <h2>10. Privacy</h2>
+      <p>How we handle your information is explained in our <a href="{{ url_for('privacy_route') }}">Privacy Policy</a>.</p>
+
+      <h2>11. Suspension and changes</h2>
+      <p>We may suspend or end the service for anyone who breaks these terms, or change or discontinue the service. We may update these terms from time to time. The date at the top shows when they last changed, and continued use means you accept the updated terms.</p>
+
+      <h2>12. Governing law</h2>
+      <p>These terms are governed by the laws of Kenya, and the courts of Kenya have jurisdiction over any dispute.</p>
+
+      <h2>13. Contact</h2>
+      <p>Questions about these terms? WhatsApp us on 0739 412 921 or email <a href="mailto:hello@pregnatips.com">hello@pregnatips.com</a>.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

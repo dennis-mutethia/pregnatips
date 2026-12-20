@@ -14,16 +14,13 @@ logger = logging.getLogger(__name__)
 
 WELCOME_MESSAGE = (
     "Welcome to PregnaTips! 🤰\n\n"
-    "We will send you daily pregnancy tips covering diet, nutrition, "
-    "medications, warning signs and other useful information throughout "
-    "your pregnancy.\n\n"
-    "These tips are for general education and DO NOT replace advice from "
-    "a qualified healthcare professional."
+    "We will send you daily pregnancy tips covering diet, nutrition, medications, warning signs and other useful information throughout your pregnancy.\n\n"
+    "These tips are for general education and DO NOT replace advice from a qualified healthcare professional.\n"
+    "Reply with the word \"stop\" or \"unsubscribe\" anytime to stop receiving the tips."
 )
 
 UNSUBSCRIBE_MESSAGE = (
-    "You have been unsubscribed from PregnaTips and will no longer "
-    "receive tips.\n"
+    "You have been unsubscribed from PregnaTips and tou will no longer receive tips.\n\n"
     "Reply with your pregnancy week e.g. \"week 15\" anytime to subscribe again."
 )
 

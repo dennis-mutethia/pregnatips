@@ -64,7 +64,9 @@ def message():
                             f"Thank you for updating your pregnancy week to {week}. "
                             "We will continue sending you relevant tips."
                         )
-                        helper.send_tip_to_mother(mother)
+                                       
+                        updated_mother = helper.get_mother(from_lid)
+                        helper.send_tip_to_mother(updated_mother)
 
                 else:
                     # New (or previously unsubscribed) user

@@ -203,7 +203,7 @@ def update_mother_week(lid, new_week):
         return None
     
 def extract_week(message):
-    match = re.search(r'\b(?:week\s*)?(\d{1,2})\b', message.lower())
+    match = re.search(r'\b(?:weeks?\s*)?(\d{1,2})\b', message.lower())
 
     if not match:
         return None

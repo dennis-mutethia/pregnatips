@@ -150,12 +150,13 @@ def get_language_message(language, english, swahili):
 # =========================================================
 
 def get_dashboard_stats():
-    """Aggregate anonymous numbers for the dashboard."""
+    """Aggregate anonymous numbers for the public dashboard."""
 
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:
 
+                # General statistics
                 cursor.execute("""
                     SELECT
                         COUNT(*),
@@ -171,6 +172,7 @@ def get_dashboard_stats():
 
                 total, active, new_7d, new_today = cursor.fetchone()
 
+                # Daily signups
                 cursor.execute("""
                     SELECT created_at::date AS d, COUNT(*)
                     FROM mothers
@@ -183,6 +185,7 @@ def get_dashboard_stats():
                     for row in cursor.fetchall()
                 }
 
+                # Active mothers and pregnancy progress
                 cursor.execute("""
                     SELECT start_week, start_date
                     FROM mothers
@@ -192,12 +195,71 @@ def get_dashboard_stats():
 
                 active_rows = cursor.fetchall()
 
+                # Tip library
                 cursor.execute("SELECT day FROM tips;")
 
                 tip_days = {
                     row[0]
                     for row in cursor.fetchall()
                 }
+
+                # Location coverage
+                cursor.execute("""
+                    SELECT
+                        COUNT(*) FILTER (
+                            WHERE county IS NOT NULL
+                            AND TRIM(county) <> ''
+                        ),
+                        COUNT(*) FILTER (
+                            WHERE county IS NULL
+                            OR TRIM(county) = ''
+                        )
+                    FROM mothers;
+                """)
+
+                location_set, location_missing = cursor.fetchone()
+
+                # Mothers by county
+                cursor.execute("""
+                    SELECT
+                        county,
+                        region,
+                        COUNT(*) AS count
+                    FROM mothers
+                    WHERE county IS NOT NULL
+                    AND TRIM(county) <> ''
+                    GROUP BY county, region
+                    ORDER BY count DESC, county ASC;
+                """)
+
+                counties = [
+                    {
+                        "county": row[0],
+                        "region": row[1] or "Not specified",
+                        "count": row[2]
+                    }
+                    for row in cursor.fetchall()
+                ]
+
+                # Mothers by region
+                cursor.execute("""
+                    SELECT
+                        region,
+                        COUNT(*) AS count
+                    FROM mothers
+                    WHERE region IS NOT NULL
+                    AND TRIM(region) <> ''
+                    GROUP BY region
+                    ORDER BY count DESC, region ASC;
+                """)
+
+                regions = [
+                    {
+                        "region": row[0],
+                        "count": row[1]
+                    }
+                    for row in cursor.fetchall()
+                ]
 
     except psycopg2.Error as db_err:
         logger.exception(
@@ -276,6 +338,15 @@ def get_dashboard_stats():
             for w, c in week_counts.items()
         ],
         "signups": signups,
+
+        # Location statistics
+        "location_set": location_set,
+        "location_missing": location_missing,
+        "location_coverage": (
+            location_set / total * 100
+        ) if total else 0,
+        "counties": counties,
+        "regions": regions,
     }
 
 
@@ -388,7 +459,6 @@ def deactivate_mother(lid):
 
 def get_active_mothers():
     """
-    IMPORTANT:
     Retains the original three-column tuple structure
     to avoid breaking the existing daily GitHub Actions script.
     """
@@ -590,14 +660,11 @@ def extract_week(message):
 
     message = message.lower().strip()
 
-    # Formats: week 3, weeks 3, wk 3, wks 3,
-    # wiki 3, wiki ya 3
     match = re.search(
         r'\b(?:weeks?|wks?|wk|wiki)(?:\s+ya)?\s*[:\-]?\s*(\d{1,2})\b',
         message
     )
 
-    # Also accept a message containing only a number, e.g. "3"
     if not match:
         match = re.fullmatch(r'\s*(\d{1,2})\s*', message)
 
@@ -619,7 +686,6 @@ def extract_week(message):
 def get_current_day(start_week, start_date):
     elapsed_days = (date.today() - start_date).days
 
-    # Preserve the existing calculation.
     return (start_week * 7) + elapsed_days
 
 
@@ -669,7 +735,7 @@ def get_tip_for_mother(mother):
     )
 
     # Support both original three-column tuples and
-    # the expanded seven-column get_mother() tuple.
+    # expanded seven-column get_mother() tuples.
     if len(mother) > 3:
         language = mother[3] or "en"
     else:
@@ -692,7 +758,6 @@ def send_tip_to_mother(mother):
 
         days_elapsed = (date.today() - start_date).days
 
-        # Preserve existing message day/week calculation.
         current_day = (
             (start_week - 1) * 7
             + days_elapsed

@@ -585,10 +585,21 @@ def update_mother_county(lid, county):
 # =========================================================
 
 def extract_week(message):
+    if not message:
+        return None
+
+    message = message.lower().strip()
+
+    # Formats: week 3, weeks 3, wk 3, wks 3,
+    # wiki 3, wiki ya 3
     match = re.search(
-        r'\b(?:weeks?\s*)?(\d{1,2})\b',
-        message.lower()
+        r'\b(?:weeks?|wks?|wk|wiki)(?:\s+ya)?\s*[:\-]?\s*(\d{1,2})\b',
+        message
     )
+
+    # Also accept a message containing only a number, e.g. "3"
+    if not match:
+        match = re.fullmatch(r'\s*(\d{1,2})\s*', message)
 
     if not match:
         return None

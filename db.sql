@@ -11,7 +11,8 @@ CREATE TABLE mothers (
     active BOOLEAN NOT NULL DEFAULT TRUE,
     region VARCHAR(50),
     county VARCHAR(50),
-    language VARCHAR(5) NOT NULL DEFAULT 'en'
+    language VARCHAR(5) NOT NULL DEFAULT 'en',
+    registration_step VARCHAR(50) NOT NULL DEFAULT 'complete'
 );
 
 CREATE INDEX idx_mothers_active

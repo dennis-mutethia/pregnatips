@@ -1,6 +1,4 @@
 
-
-
 import logging
 from datetime import date, timedelta
 import re
@@ -10,76 +8,240 @@ import psycopg2
 from utils.db import Db
 from utils.waha import WAHA
 
-# Configure logging for debugging and monitoring
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
 
 TOTAL_TIP_DAYS = 42 * 7  # 294
 
 
+# =========================================================
+# REGIONS AND COUNTIES
+# =========================================================
+
+REGIONS = {
+    "1": {
+        "name": "Coast",
+        "counties": [
+            "Mombasa", "Kwale", "Kilifi",
+            "Tana River", "Lamu", "Taita Taveta"
+        ]
+    },
+    "2": {
+        "name": "Eastern",
+        "counties": [
+            "Marsabit", "Isiolo", "Meru", "Tharaka Nithi",
+            "Embu", "Kitui", "Machakos", "Makueni"
+        ]
+    },
+    "3": {
+        "name": "Central",
+        "counties": [
+            "Kiambu", "Murang'a", "Nyeri",
+            "Kirinyaga", "Nyandarua"
+        ]
+    },
+    "4": {
+        "name": "Rift Valley",
+        "counties": [
+            "Turkana", "West Pokot", "Samburu", "Trans Nzoia",
+            "Uasin Gishu", "Elgeyo Marakwet", "Nandi",
+            "Baringo", "Laikipia", "Nakuru", "Narok",
+            "Kajiado", "Kericho", "Bomet"
+        ]
+    },
+    "5": {
+        "name": "Western",
+        "counties": [
+            "Kakamega", "Vihiga", "Bungoma", "Busia"
+        ]
+    },
+    "6": {
+        "name": "Nairobi",
+        "counties": [
+            "Nairobi"
+        ]
+    }
+}
+
+
+# =========================================================
+# REGISTRATION MESSAGES
+# =========================================================
+
+def language_prompt():
+    return (
+        "Which language would you prefer for your daily pregnancy tips?\n\n"
+        "1. English\n"
+        "2. Kiswahili\n\n"
+        "Reply 1 or 2.\n"
+        "Reply SKIP to continue in English."
+    )
+
+
+def region_prompt(language="en"):
+    if language == "sw":
+        return (
+            "Asante! ❤️\n\n"
+            "Tafadhali chagua eneo lako:\n\n"
+            "1. Pwani\n"
+            "2. Mashariki\n"
+            "3. Kati\n"
+            "4. Bonde la Ufa\n"
+            "5. Magharibi\n"
+            "6. Nairobi\n\n"
+            "Jibu kwa nambari husika au SKIP kuruka hatua hii."
+        )
+
+    return (
+        "Thank you! ❤️\n\n"
+        "Kindly select your region:\n\n"
+        "1. Coast\n"
+        "2. Eastern\n"
+        "3. Central\n"
+        "4. Rift Valley\n"
+        "5. Western\n"
+        "6. Nairobi\n\n"
+        "Reply with the corresponding number or SKIP."
+    )
+
+
+def county_prompt(region, language="en"):
+    if region not in REGIONS:
+        return region_prompt(language)
+
+    counties = REGIONS[region]["counties"]
+
+    if language == "sw":
+        message = (
+            f"Umechagua eneo la {REGIONS[region]['name']}.\n\n"
+            "Tafadhali chagua kaunti yako:\n\n"
+        )
+
+        message += "\n".join(
+            f"{i}. {county}"
+            for i, county in enumerate(counties, 1)
+        )
+
+        message += "\n\nJibu kwa nambari husika au SKIP."
+
+        return message
+
+    message = (
+        f"You selected {REGIONS[region]['name']} Region.\n\n"
+        "Kindly select your county:\n\n"
+    )
+
+    message += "\n".join(
+        f"{i}. {county}"
+        for i, county in enumerate(counties, 1)
+    )
+
+    message += "\n\nReply with the corresponding number or SKIP."
+
+    return message
+
+
+def get_language_message(language, english, swahili):
+    return swahili if language == "sw" else english
+
+
+# =========================================================
+# DASHBOARD STATISTICS
+# =========================================================
+
 def get_dashboard_stats():
-    """Aggregate, anonymous numbers for the dashboard. No phone numbers leave this function."""
+    """Aggregate anonymous numbers for the dashboard."""
+
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:
-                # Totals
+
                 cursor.execute("""
                     SELECT
                         COUNT(*),
                         COUNT(*) FILTER (WHERE active),
-                        COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days'),
-                        COUNT(*) FILTER (WHERE created_at::date = CURRENT_DATE)
+                        COUNT(*) FILTER (
+                            WHERE created_at >= NOW() - INTERVAL '7 days'
+                        ),
+                        COUNT(*) FILTER (
+                            WHERE created_at::date = CURRENT_DATE
+                        )
                     FROM mothers;
                 """)
+
                 total, active, new_7d, new_today = cursor.fetchone()
 
-                # Sign-ups per day, last 14 days
                 cursor.execute("""
                     SELECT created_at::date AS d, COUNT(*)
                     FROM mothers
                     WHERE created_at::date >= CURRENT_DATE - INTERVAL '13 days'
                     GROUP BY d;
                 """)
-                by_day = {row[0]: row[1] for row in cursor.fetchall()}
 
-                # Active mothers (for current week + tips due today)
+                by_day = {
+                    row[0]: row[1]
+                    for row in cursor.fetchall()
+                }
+
                 cursor.execute("""
                     SELECT start_week, start_date
                     FROM mothers
-                    WHERE active = TRUE AND start_date IS NOT NULL;
+                    WHERE active = TRUE
+                    AND start_date IS NOT NULL;
                 """)
+
                 active_rows = cursor.fetchall()
 
-                # Tip library
                 cursor.execute("SELECT day FROM tips;")
-                tip_days = {row[0] for row in cursor.fetchall()}
+
+                tip_days = {
+                    row[0]
+                    for row in cursor.fetchall()
+                }
 
     except psycopg2.Error as db_err:
-        logger.exception("Database error building dashboard stats: %s", db_err)
+        logger.exception(
+            "Database error building dashboard stats: %s",
+            db_err
+        )
         return None
 
     today = date.today()
 
-    # Sign-ups chart
     signups = []
+
     for i in range(13, -1, -1):
         d = today - timedelta(days=i)
+
         signups.append({
             "label": d.strftime("%d %b"),
             "short": d.strftime("%d") if i % 2 == 0 else "",
             "count": by_day.get(d, 0),
         })
 
-    # Current week / trimester / tips due
-    week_counts = {w: 0 for w in range(1, 43)}
-    trimesters = {"first": 0, "second": 0, "third": 0}
+    week_counts = {
+        w: 0 for w in range(1, 43)
+    }
+
+    trimesters = {
+        "first": 0,
+        "second": 0,
+        "third": 0
+    }
+
     tips_due_today = 0
 
     for start_week, start_date in active_rows:
+
         elapsed = (today - start_date).days
-        day = (start_week * 7) + elapsed          # same formula as get_current_day()
-        week = min(42, max(1, start_week + elapsed // 7))
+
+        day = (start_week * 7) + elapsed
+
+        week = min(
+            42,
+            max(1, start_week + elapsed // 7)
+        )
+
         week_counts[week] += 1
 
         if week <= 13:
@@ -101,109 +263,332 @@ def get_dashboard_stats():
         "new_today": new_today,
         "tips_due_today": tips_due_today,
         "tips_total": tips_total,
-        "tips_coverage": min(100, tips_total / TOTAL_TIP_DAYS * 100),
-        "retention": (active / total * 100) if total else 0,
+        "tips_coverage": min(
+            100,
+            tips_total / TOTAL_TIP_DAYS * 100
+        ),
+        "retention": (
+            active / total * 100
+        ) if total else 0,
         "trimesters": trimesters,
-        "weeks": [{"week": w, "count": c} for w, c in week_counts.items()],
+        "weeks": [
+            {"week": w, "count": c}
+            for w, c in week_counts.items()
+        ],
         "signups": signups,
     }
 
-def deactivate_mother(lid):
+
+# =========================================================
+# MOTHER MANAGEMENT
+# =========================================================
+
+def get_mother(lid):
+    """
+    Returns:
+    lid, start_week, start_date, language,
+    region, county, registration_step
+    """
+
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:
+
                 cursor.execute("""
-                    UPDATE mothers 
-                    SET active = FALSE 
-                    WHERE lid = %s
+                    SELECT
+                        lid,
+                        start_week,
+                        start_date,
+                        COALESCE(language, 'en'),
+                        region,
+                        county,
+                        COALESCE(registration_step, 'complete')
+                    FROM mothers
+                    WHERE lid = %s;
                 """, (lid,))
-                db.conn.commit()
-        
+
+                return cursor.fetchone()
+
     except psycopg2.Error as db_err:
-        logger.exception("Database error updating mother: %s", db_err)
+        logger.exception(
+            "Database error fetching mother: %s",
+            db_err
+        )
+        return None
+
+
+def create_mother(lid, start_week):
+    """
+    Creates a new subscriber or reactivates an existing one.
+
+    Existing language and location preferences are preserved
+    when an unsubscribed mother subscribes again.
+    """
+
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+
+                cursor.execute("""
+                    INSERT INTO mothers (
+                        lid,
+                        start_week,
+                        start_date,
+                        active,
+                        language,
+                        registration_step
+                    )
+                    VALUES (
+                        %s, %s, %s, TRUE, 'en', 'awaiting_language'
+                    )
+
+                    ON CONFLICT (lid) DO UPDATE
+                    SET active = TRUE,
+                        start_week = EXCLUDED.start_week,
+                        start_date = EXCLUDED.start_date;
+                """, (
+                    lid,
+                    start_week,
+                    date.today()
+                ))
+
+                db.conn.commit()
+
+                return True
+
+    except psycopg2.Error as db_err:
+        logger.exception(
+            "Database error creating mother: %s",
+            db_err
+        )
+        return False
+
+
+def deactivate_mother(lid):
+    """Only unsubscribe should deactivate a mother."""
+
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+
+                cursor.execute("""
+                    UPDATE mothers
+                    SET active = FALSE
+                    WHERE lid = %s;
+                """, (lid,))
+
+                db.conn.commit()
+
+    except psycopg2.Error as db_err:
+        logger.exception(
+            "Database error deactivating mother: %s",
+            db_err
+        )
 
 
 def get_active_mothers():
+    """
+    IMPORTANT:
+    Retains the original three-column tuple structure
+    to avoid breaking the existing daily GitHub Actions script.
+    """
+
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:
+
                 cursor.execute("""
                     SELECT lid, start_week, start_date
                     FROM mothers
                     WHERE start_date IS NOT NULL
                     AND active = TRUE;
-                    """
-                )
+                """)
+
                 return cursor.fetchall()
-    
+
     except psycopg2.Error as db_err:
-        logger.exception("Database error fetching from db: %s", db_err)
+        logger.exception(
+            "Database error fetching active mothers: %s",
+            db_err
+        )
         return None
 
-def get_mother(lid):
+
+def get_mother_language(lid):
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:
+
                 cursor.execute("""
-                    SELECT lid, start_week, start_date
+                    SELECT COALESCE(language, 'en')
                     FROM mothers
                     WHERE lid = %s;
-                    """,
-                    (lid,)
-                )
-                return cursor.fetchone()
-    
-    except psycopg2.Error as db_err:
-        logger.exception("Database error fetching from db: %s", db_err)
-        return None      
+                """, (lid,))
 
+                result = cursor.fetchone()
 
-def create_mother(lid, start_week):
-    try:
-        with Db() as db:
-            with db.conn.cursor() as cursor:
-                cursor.execute("""
-                    INSERT INTO mothers (lid, start_week, start_date, active)
-                    VALUES (%s, %s, %s, TRUE)
-                    ON CONFLICT (lid) DO UPDATE
-                    SET active = TRUE,
-                        start_week = EXCLUDED.start_week,
-                        start_date = EXCLUDED.start_date;
-                    """,
-                    (lid, start_week, date.today())
-                )
-                db.conn.commit()
+                return result[0] if result else "en"
 
     except psycopg2.Error as db_err:
-        logger.exception("Database error inserting into db: %s", db_err)
+        logger.exception(
+            "Database error fetching mother language: %s",
+            db_err
+        )
+        return "en"
 
 
 def update_mother_week(lid, new_week):
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:
+
                 cursor.execute("""
                     UPDATE mothers
                     SET active = TRUE,
                         start_week = %s,
                         start_date = CURRENT_DATE
                     WHERE lid = %s
-                    RETURNING lid, start_week, start_date;
-                    """,
-                    (new_week, lid)
-                )
+                    RETURNING
+                        lid,
+                        start_week,
+                        start_date,
+                        COALESCE(language, 'en'),
+                        region,
+                        county,
+                        COALESCE(registration_step, 'complete');
+                """, (new_week, lid))
 
                 mother = cursor.fetchone()
+
                 db.conn.commit()
 
                 return mother
 
     except psycopg2.Error as db_err:
-        logger.exception("Database error updating mother: %s", db_err)
+        logger.exception(
+            "Database error updating mother: %s",
+            db_err
+        )
         return None
-    
+
+
+# =========================================================
+# REGISTRATION PREFERENCES
+# =========================================================
+
+def update_registration_step(lid, step):
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+
+                cursor.execute("""
+                    UPDATE mothers
+                    SET registration_step = %s
+                    WHERE lid = %s;
+                """, (step, lid))
+
+                db.conn.commit()
+
+                return True
+
+    except psycopg2.Error as db_err:
+        logger.exception(
+            "Database error updating registration step: %s",
+            db_err
+        )
+        return False
+
+
+def update_mother_language(lid, language):
+    if language not in ("en", "sw"):
+        return False
+
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+
+                cursor.execute("""
+                    UPDATE mothers
+                    SET language = %s
+                    WHERE lid = %s;
+                """, (language, lid))
+
+                db.conn.commit()
+
+                return True
+
+    except psycopg2.Error as db_err:
+        logger.exception(
+            "Database error updating language: %s",
+            db_err
+        )
+        return False
+
+
+def update_mother_region(lid, region):
+    if region not in REGIONS:
+        return False
+
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+
+                cursor.execute("""
+                    UPDATE mothers
+                    SET region = %s,
+                        county = NULL,
+                        registration_step = 'awaiting_county'
+                    WHERE lid = %s;
+                """, (
+                    REGIONS[region]["name"],
+                    lid
+                ))
+
+                db.conn.commit()
+
+                return True
+
+    except psycopg2.Error as db_err:
+        logger.exception(
+            "Database error updating region: %s",
+            db_err
+        )
+        return False
+
+
+def update_mother_county(lid, county):
+    try:
+        with Db() as db:
+            with db.conn.cursor() as cursor:
+
+                cursor.execute("""
+                    UPDATE mothers
+                    SET county = %s,
+                        registration_step = 'complete'
+                    WHERE lid = %s;
+                """, (county, lid))
+
+                db.conn.commit()
+
+                return True
+
+    except psycopg2.Error as db_err:
+        logger.exception(
+            "Database error updating county: %s",
+            db_err
+        )
+        return False
+
+
+# =========================================================
+# PREGNANCY WEEK EXTRACTION
+# =========================================================
+
 def extract_week(message):
-    match = re.search(r'\b(?:weeks?\s*)?(\d{1,2})\b', message.lower())
+    match = re.search(
+        r'\b(?:weeks?\s*)?(\d{1,2})\b',
+        message.lower()
+    )
 
     if not match:
         return None
@@ -216,41 +601,78 @@ def extract_week(message):
     return None
 
 
+# =========================================================
+# DAILY TIP MANAGEMENT
+# =========================================================
+
 def get_current_day(start_week, start_date):
     elapsed_days = (date.today() - start_date).days
+
+    # Preserve the existing calculation.
     return (start_week * 7) + elapsed_days
 
 
-def get_tip(day):
+def get_tip(day, language="en"):
+    """
+    Returns a database tuple, preserving the original
+    get_tip() return structure.
+
+    Kiswahili falls back to English if translation is missing.
+    """
+
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:
+
                 cursor.execute("""
-                    SELECT message
+                    SELECT
+                        CASE
+                            WHEN %s = 'sw'
+                            THEN COALESCE(
+                                NULLIF(message_sw, ''),
+                                message
+                            )
+                            ELSE message
+                        END
                     FROM tips
                     WHERE day = %s;
-                    """,
-                    (day,)
-                )
+                """, (language, day))
+
                 return cursor.fetchone()
-    
+
     except psycopg2.Error as db_err:
-        logger.exception("Database error fetching from db: %s", db_err)
-        return None      
-    
+        logger.exception(
+            "Database error fetching tip: %s",
+            db_err
+        )
+        return None
+
 
 def get_tip_for_mother(mother):
-    #lid, start_week, start_date
+    # Original tuple structure:
+    # lid, start_week, start_date
+
     day = get_current_day(
-        mother[1],  # mother["start_week"]
-        mother[2]   # mother["start_date"]
+        mother[1],
+        mother[2]
     )
 
-    tip = get_tip(day)
+    # Support both original three-column tuples and
+    # the expanded seven-column get_mother() tuple.
+    if len(mother) > 3:
+        language = mother[3] or "en"
+    else:
+        language = get_mother_language(mother[0])
+
+    tip = get_tip(day, language)
+
     return tip[0] if tip else None
 
 
 def send_tip_to_mother(mother):
+    if not mother:
+        return
+
     tip = get_tip_for_mother(mother)
 
     if tip:
@@ -258,7 +680,14 @@ def send_tip_to_mother(mother):
         start_date = mother[2]
 
         days_elapsed = (date.today() - start_date).days
-        current_day = (start_week - 1) * 7 + days_elapsed + 1
+
+        # Preserve existing message day/week calculation.
+        current_day = (
+            (start_week - 1) * 7
+            + days_elapsed
+            + 1
+        )
+
         current_week = (current_day - 1) // 7 + 1
 
         message = (
@@ -266,7 +695,20 @@ def send_tip_to_mother(mother):
             f"{tip}"
         )
 
-        WAHA().send_text(
-            mother[0],
-            message
+        try:
+            WAHA().send_text(
+                mother[0],
+                message
+            )
+
+        except Exception:
+            logger.exception(
+                "Failed to send tip to mother %s",
+                mother[0]
+            )
+
+    else:
+        logger.warning(
+            "No tip found for mother %s",
+            mother[0]
         )

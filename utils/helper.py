@@ -478,7 +478,14 @@ def get_active_mothers():
             with db.conn.cursor() as cursor:
 
                 cursor.execute("""
-                    SELECT lid, start_week, start_date
+                    SELECT
+                        lid,
+                        start_week,
+                        start_date,
+                        COALESCE(language, 'en'),
+                        region,
+                        county,
+                        COALESCE(registration_step, 'complete')
                     FROM mothers
                     WHERE start_date IS NOT NULL
                     AND active = TRUE;

@@ -11,8 +11,8 @@ def request_missing_locations():
 
     for mother in mothers:
         lid = mother[0]
-        region = mother[3]
-        county = mother[4]
+        region = mother[4]
+        county = mother[5]
 
         if not region:
             update_registration_step(lid, "awaiting_region")

@@ -64,6 +64,16 @@ REGIONS = {
 }
 
 
+def send_message(lid, message):
+    try:
+        WAHA().send_text(lid, message)
+
+    except Exception:
+        logger.exception(
+            "Failed to send WhatsApp message to %s",
+            lid
+        )
+
 # =========================================================
 # REGISTRATION MESSAGES
 # =========================================================

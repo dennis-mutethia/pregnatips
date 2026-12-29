@@ -1,5 +1,6 @@
 
 import logging
+import re
 
 from dotenv import load_dotenv
 from flask import request, jsonify
@@ -46,6 +47,41 @@ def send_text(lid, message):
             "Failed to send WhatsApp message to %s",
             lid
         )
+
+
+# =========================================================
+# PREGNANCY WEEK EXTRACTION
+# =========================================================
+
+def extract_week_update_message(body):
+    """
+    Recognize explicit pregnancy-week updates only.
+
+    Avoid interpreting questions such as:
+    "What happens in week 15?"
+    as a request to update the mother's pregnancy week.
+    """
+
+    text = (body or "").strip().lower()
+
+    patterns = (
+        r"(?:week|weeks|wk|wks|wiki)(?:\s+ya)?\s*[:\-]?\s*(\d{1,2})",
+        r"(?:i am|i'm|im)\s+(?:in\s+)?(?:week\s+)?(\d{1,2})\s+weeks?(?:\s+pregnant)?",
+        r"(?:nina|niko)\s+wiki\s+ya?\s*(\d{1,2})",
+    )
+
+    if text.isdigit():
+        week = int(text)
+        return week if 1 <= week <= 42 else None
+
+    for pattern in patterns:
+        match = re.fullmatch(pattern, text)
+
+        if match:
+            week = int(match.group(1))
+            return week if 1 <= week <= 42 else None
+
+    return None
 
 
 # =========================================================
@@ -307,7 +343,7 @@ def process_registration(lid, mother, body):
                     f"Eneo: {region_name}\n"
                     f"Kaunti: {county}\n\n"
                     "Asante kwa kushiriki eneo lako. "
-                    "Utaendelea kupokea ujumbe wako wa kila siku kuhusu ujauzito.\n\n"
+                    "Utaendelea kukutumia ujumbe wako wa kila siku kuhusu ujauzito.\n\n"
                     "Jibu LANGUAGE kubadilisha lugha yako.\n"
                     "Jibu LOCATION kubadilisha eneo lako."
                 )
@@ -335,6 +371,18 @@ def message():
 
             body = payload.get("body")
             from_lid = payload.get("from")
+
+            # -------------------------------------------------
+            # IGNORE OUR OWN OUTGOING MESSAGES
+            # -------------------------------------------------
+
+            if payload.get("fromMe") is True:
+
+                return jsonify({
+                    "status": "success",
+                    "code": 200,
+                    "message": "Ignored outgoing message"
+                }), 200
 
             # -------------------------------------------------
             # IGNORE GROUPS AND NON-MESSAGE EVENTS
@@ -469,7 +517,7 @@ def message():
                 # UPDATE PREGNANCY WEEK
                 # ---------------------------------------------
 
-                week = helper.extract_week(body)
+                week = extract_week_update_message(body)
 
                 logger.info(
                     "Extracted week: %s from message: %s",
@@ -510,6 +558,22 @@ def message():
                         # Send the tip for the updated pregnancy week.
                         helper.send_tip_to_mother(mother)
 
+                else:
+
+                    # -----------------------------------------
+                    # AI CONVERSATION
+                    # -----------------------------------------
+
+                    from ai.assistant import handle_message
+
+                    ai_response = handle_message(
+                        lid=from_lid,
+                        message=body
+                    )
+
+                    if ai_response:
+                        send_text(from_lid, ai_response)
+
                 return jsonify({
                     "status": "success",
                     "code": 200,
@@ -520,7 +584,7 @@ def message():
             # NEW SUBSCRIBER
             # -------------------------------------------------
 
-            week = helper.extract_week(body)
+            week = extract_week_update_message(body)
 
             logger.info(
                 "New subscriber week: %s",

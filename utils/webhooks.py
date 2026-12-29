@@ -385,7 +385,7 @@ def message():
                 }), 200
 
             # -------------------------------------------------
-            # IGNORE GROUPS AND NON-MESSAGE EVENTS
+            # IGNORE GROUPS, STATUS BROADCASTS AND NON-MESSAGE EVENTS
             # -------------------------------------------------
 
             if (
@@ -393,6 +393,7 @@ def message():
                 or not body
                 or not from_lid
                 or "@g.us" in from_lid
+                or "@broadcast" in from_lid
             ):
 
                 return jsonify({

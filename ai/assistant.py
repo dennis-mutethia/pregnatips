@@ -7,6 +7,7 @@ from .conversation import get_history, save_message
 from .provider import chat_completion, AIProviderError
 from .prompts import SYSTEM_PROMPT
 from .safety import contains_urgent_warning, urgent_response
+from .web_search import search_medical_sources
 from .tools import (
     TOOL_DEFINITIONS,
     execute_tool,
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 4
 MAX_HISTORY_MESSAGES = 10
+MAX_RESPONSE_WORDS = 100
 
 
 def _language_from_context(context):
@@ -37,6 +39,118 @@ def _fallback_message(language):
     )
 
 
+def _medical_search_query(message):
+    """
+    Return a general medical search topic.
+
+    Do not send personal names, phone numbers or identifying
+    details from a mother's WhatsApp message to the search provider.
+    """
+
+    text = (message or "").lower()
+
+    development_terms = (
+        "baby development",
+        "baby developing",
+        "fetal development",
+        "foetal development",
+        "pregnancy week",
+        "weeks pregnant",
+        "baby size",
+        "baby weight",
+        "fetal weight",
+        "foetal weight",
+        "baby length",
+        "fetal length",
+        "foetal length",
+        "baby growth",
+        "baby movement",
+        "quickening",
+        "heartbeat",
+        "heart beat",
+        "baby's heart",
+        "baby brain",
+        "baby lungs",
+    )
+
+    medication_terms = (
+        "medication",
+        "medicine",
+        "drug safety",
+        "painkiller",
+        "antibiotic",
+        "supplement",
+        "vitamin",
+        "paracetamol",
+        "ibuprofen",
+    )
+
+    symptom_terms = (
+        "bleeding",
+        "abdominal pain",
+        "stomach pain",
+        "headache",
+        "swelling",
+        "fever",
+        "vomiting",
+        "dizziness",
+        "discharge",
+        "contractions",
+        "pregnancy symptoms",
+        "warning signs",
+    )
+
+    nutrition_terms = (
+        "pregnancy diet",
+        "food during pregnancy",
+        "nutrition during pregnancy",
+        "what should i eat",
+        "foods to avoid",
+        "drinking water",
+    )
+
+    if any(term in text for term in development_terms):
+        return "fetal development and growth during pregnancy"
+
+    if any(term in text for term in medication_terms):
+        return "medication and supplement safety during pregnancy"
+
+    if any(term in text for term in symptom_terms):
+        return "pregnancy symptoms and warning signs medical guidance"
+
+    if any(term in text for term in nutrition_terms):
+        return "maternal nutrition and food safety during pregnancy"
+
+    return None
+
+
+def _limit_response_words(message, maximum=MAX_RESPONSE_WORDS):
+    """
+    Limit ordinary AI responses without shortening emergency warnings.
+    """
+
+    words = message.split()
+
+    if len(words) <= maximum:
+        return message
+
+    shortened = " ".join(words[:maximum])
+
+    # Prefer ending at a complete sentence.
+    sentence_matches = list(
+        re.finditer(r'[.!?](?=\s|$)', shortened)
+    )
+
+    if sentence_matches:
+        last_sentence = sentence_matches[-1].end()
+        candidate = shortened[:last_sentence].strip()
+
+        if len(candidate.split()) >= 20:
+            return candidate
+
+    return shortened.rstrip(" ,;:") + "…"
+
+
 def format_whatsapp_message(message):
     """
     Convert common Markdown formatting into WhatsApp-compatible text.
@@ -47,8 +161,10 @@ def format_whatsapp_message(message):
 
     message = str(message).strip()
 
-    # Normalize line endings.
-    message = message.replace("\r\n", "\n").replace("\r", "\n")
+    message = message.replace(
+        "\r\n",
+        "\n"
+    ).replace("\r", "\n")
 
     lines = message.split("\n")
     output = []
@@ -66,7 +182,7 @@ def format_whatsapp_message(message):
         ):
             continue
 
-        # Detect Markdown table rows.
+        # Convert Markdown table rows into bullets.
         if "|" in stripped and stripped.startswith("|"):
 
             cells = [
@@ -82,15 +198,14 @@ def format_whatsapp_message(message):
             if not cells:
                 continue
 
-            # First table row contains column headings.
             if table_headers is None:
                 table_headers = cells
                 continue
 
-            # Convert each table row into readable bullets.
             for index, value in enumerate(cells):
 
                 if index < len(table_headers):
+
                     heading = table_headers[index]
 
                     output.append(
@@ -103,7 +218,6 @@ def format_whatsapp_message(message):
             output.append("")
             continue
 
-        # End table processing when normal text resumes.
         if table_headers is not None:
             table_headers = None
 
@@ -124,7 +238,6 @@ def format_whatsapp_message(message):
             stripped
         )
 
-        # Remove excessive spaces.
         stripped = re.sub(
             r"[ \t]+",
             " ",
@@ -135,7 +248,6 @@ def format_whatsapp_message(message):
 
     message = "\n".join(output)
 
-    # Clean up excessive blank lines.
     message = re.sub(
         r"\n{3,}",
         "\n\n",
@@ -155,6 +267,7 @@ def handle_message(lid, message):
         context = get_current_pregnancy_context(lid)
 
     except Exception:
+
         logger.exception(
             "Could not retrieve pregnancy context for %s",
             lid
@@ -211,6 +324,50 @@ def handle_message(lid, message):
         },
     ]
 
+    # -----------------------------------------------------
+    # AUTOMATIC TRUSTED MEDICAL SOURCE SEARCH
+    # -----------------------------------------------------
+
+    search_query = _medical_search_query(message)
+
+    if search_query:
+
+        try:
+
+            medical_sources = search_medical_sources(
+                search_query
+            )
+
+        except Exception:
+
+            logger.exception(
+                "Automatic medical search failed"
+            )
+
+            medical_sources = {
+                "results": [],
+                "note": "Medical-source search unavailable."
+            }
+
+        messages.append({
+            "role": "system",
+            "content": (
+                "MEDICAL SOURCE SEARCH RESULTS:\n"
+                + json.dumps(
+                    medical_sources,
+                    default=str,
+                    ensure_ascii=False
+                )
+                + "\n\n"
+                "Use these results carefully. Search snippets are not "
+                "full articles or independently verified clinical "
+                "guidance. Do not invent measurements or statistics. "
+                "If the sources do not establish a precise fact, "
+                "do not provide a guessed figure. Explain uncertainty "
+                "briefly. Never claim to have read the full article."
+            ),
+        })
+
     messages.extend(history)
 
     if (
@@ -253,6 +410,8 @@ def handle_message(lid, message):
                     response = _fallback_message(language)
 
                 response = format_whatsapp_message(response)
+
+                response = _limit_response_words(response)
 
                 save_message(
                     lid,

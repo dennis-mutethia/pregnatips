@@ -4,7 +4,7 @@ from utils.db import Db
 
 class AIConversation:
 
-    def get_history(self, lid, limit=12):
+    def get_history(self, lid, limit=10):
         query = """
             SELECT role, content
             FROM ai_conversations
@@ -20,10 +20,7 @@ class AIConversation:
                     rows = cursor.fetchall()
 
             return [
-                {
-                    "role": row[0],
-                    "content": row[1]
-                }
+                {"role": row[0], "content": row[1]}
                 for row in reversed(rows)
             ]
 
@@ -41,7 +38,6 @@ class AIConversation:
             with Db() as db:
                 with db.conn.cursor() as cursor:
                     cursor.execute(query, (lid, role, content))
-
                 db.conn.commit()
 
         except Exception as exc:
@@ -57,8 +53,22 @@ class AIConversation:
             with Db() as db:
                 with db.conn.cursor() as cursor:
                     cursor.execute(query, (lid,))
-
                 db.conn.commit()
 
         except Exception as exc:
             print(f"AI history clearing error: {exc}")
+
+
+_conversation = AIConversation()
+
+
+def get_history(lid, limit=10):
+    return _conversation.get_history(lid, limit)
+
+
+def save_message(lid, role, content):
+    _conversation.save_message(lid, role, content)
+
+
+def clear_history(lid):
+    _conversation.clear_history(lid)

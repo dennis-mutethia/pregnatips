@@ -7,6 +7,9 @@ logger = logging.getLogger(__name__)
 ALLOWED_DOMAINS = (
     "who.int",
     "health.go.ke",
+    "kmpdc.go.ke",
+    "dha.go.ke",
+    "sha.go.ke",
     "nhs.uk",
     "cdc.gov",
     "acog.org",

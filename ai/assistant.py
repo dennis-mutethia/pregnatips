@@ -1,6 +1,7 @@
 
 import json
 import logging
+import re
 
 from .conversation import get_history, save_message
 from .provider import chat_completion, AIProviderError
@@ -20,7 +21,6 @@ MAX_HISTORY_MESSAGES = 10
 
 def _language_from_context(context):
     language = context.get("language", "en")
-
     return "sw" if language == "sw" else "en"
 
 
@@ -37,11 +37,115 @@ def _fallback_message(language):
     )
 
 
-def handle_message(lid, message):
+def format_whatsapp_message(message):
     """
-    Handle an ordinary WhatsApp message from an existing PregnaTips mother.
+    Convert common Markdown formatting into WhatsApp-compatible text.
     """
 
+    if not message:
+        return ""
+
+    message = str(message).strip()
+
+    # Normalize line endings.
+    message = message.replace("\r\n", "\n").replace("\r", "\n")
+
+    lines = message.split("\n")
+    output = []
+
+    table_headers = None
+
+    for line in lines:
+
+        stripped = line.strip()
+
+        # Remove Markdown table separator rows.
+        if (
+            stripped.startswith("|")
+            and re.fullmatch(r"[\|\-\:\s]+", stripped)
+        ):
+            continue
+
+        # Detect Markdown table rows.
+        if "|" in stripped and stripped.startswith("|"):
+
+            cells = [
+                cell.strip()
+                for cell in stripped.strip("|").split("|")
+            ]
+
+            cells = [
+                cell for cell in cells
+                if cell
+            ]
+
+            if not cells:
+                continue
+
+            # First table row contains column headings.
+            if table_headers is None:
+                table_headers = cells
+                continue
+
+            # Convert each table row into readable bullets.
+            for index, value in enumerate(cells):
+
+                if index < len(table_headers):
+                    heading = table_headers[index]
+
+                    output.append(
+                        f"• *{heading}:* {value}"
+                    )
+
+                else:
+                    output.append(f"• {value}")
+
+            output.append("")
+            continue
+
+        # End table processing when normal text resumes.
+        if table_headers is not None:
+            table_headers = None
+
+        # Remove Markdown heading symbols.
+        stripped = re.sub(
+            r"^#{1,6}\s*",
+            "",
+            stripped
+        )
+
+        # Convert Markdown bold to WhatsApp bold.
+        stripped = stripped.replace("**", "*")
+
+        # Convert Markdown bullet markers.
+        stripped = re.sub(
+            r"^\s*[-+]\s+",
+            "• ",
+            stripped
+        )
+
+        # Remove excessive spaces.
+        stripped = re.sub(
+            r"[ \t]+",
+            " ",
+            stripped
+        )
+
+        output.append(stripped)
+
+    message = "\n".join(output)
+
+    # Clean up excessive blank lines.
+    message = re.sub(
+        r"\n{3,}",
+        "\n\n",
+        message
+    )
+
+    return message.strip()
+
+
+def handle_message(lid, message):
     message = str(message or "").strip()
 
     if not message:
@@ -49,8 +153,13 @@ def handle_message(lid, message):
 
     try:
         context = get_current_pregnancy_context(lid)
+
     except Exception:
-        logger.exception("Could not retrieve pregnancy context for %s", lid)
+        logger.exception(
+            "Could not retrieve pregnancy context for %s",
+            lid
+        )
+
         return _fallback_message("en")
 
     if not context.get("subscribed"):
@@ -58,48 +167,70 @@ def handle_message(lid, message):
 
     language = _language_from_context(context)
 
-    # Check for potentially urgent symptoms before sending the message to AI.
+    # -----------------------------------------------------
+    # URGENT MEDICAL WARNING
+    # -----------------------------------------------------
+
     if contains_urgent_warning(message):
+
         response = urgent_response(language)
 
         save_message(lid, "user", message)
         save_message(lid, "assistant", response)
 
-        return response
+        return format_whatsapp_message(response)
+
+    # -----------------------------------------------------
+    # SAVE USER MESSAGE AND LOAD CONVERSATION
+    # -----------------------------------------------------
 
     save_message(lid, "user", message)
 
-    history = get_history(lid, MAX_HISTORY_MESSAGES)
+    history = get_history(
+        lid,
+        MAX_HISTORY_MESSAGES
+    )
 
-    # The current user message was already saved, so history includes it.
     messages = [
         {
             "role": "system",
-            "content": SYSTEM_PROMPT,
-        }
+            "content": SYSTEM_PROMPT
+        },
+        {
+            "role": "system",
+            "content": (
+                "Saved pregnancy context for this sender:\n"
+                + json.dumps(
+                    context,
+                    default=str,
+                    ensure_ascii=False
+                )
+                + "\nUse this information when relevant. "
+                "Never expose internal database details."
+            ),
+        },
     ]
-
-    messages.append({
-        "role": "system",
-        "content": (
-            "Saved pregnancy context for this sender:\n"
-            + json.dumps(context, default=str, ensure_ascii=False)
-            + "\nUse this information when relevant. "
-            "Never expose internal database details."
-        ),
-    })
 
     messages.extend(history)
 
-    # Avoid sending the current message twice if history includes it.
-    if not history or history[-1].get("content") != message:
+    if (
+        not history
+        or history[-1].get("content") != message
+    ):
+
         messages.append({
             "role": "user",
-            "content": message,
+            "content": message
         })
 
+    # -----------------------------------------------------
+    # AI RESPONSE AND TOOL EXECUTION
+    # -----------------------------------------------------
+
     try:
+
         for _ in range(MAX_TOOL_ROUNDS):
+
             result = chat_completion(
                 messages,
                 tools=TOOL_DEFINITIONS,
@@ -108,17 +239,33 @@ def handle_message(lid, message):
 
             tool_calls = result.get("tool_calls") or []
 
+            # ---------------------------------------------
+            # FINAL AI RESPONSE
+            # ---------------------------------------------
+
             if not tool_calls:
-                response = (result.get("content") or "").strip()
+
+                response = (
+                    result.get("content") or ""
+                ).strip()
 
                 if not response:
                     response = _fallback_message(language)
 
-                save_message(lid, "assistant", response)
+                response = format_whatsapp_message(response)
+
+                save_message(
+                    lid,
+                    "assistant",
+                    response
+                )
 
                 return response
 
-            # Preserve the assistant tool-call message in the conversation.
+            # ---------------------------------------------
+            # PROCESS TOOL CALLS
+            # ---------------------------------------------
+
             messages.append({
                 "role": "assistant",
                 "content": result.get("content"),
@@ -126,15 +273,23 @@ def handle_message(lid, message):
             })
 
             for tool_call in tool_calls:
+
                 function = tool_call.get("function") or {}
+
                 tool_name = function.get("name")
-                raw_arguments = function.get("arguments") or "{}"
+
+                raw_arguments = (
+                    function.get("arguments") or "{}"
+                )
 
                 try:
+
                     arguments = json.loads(raw_arguments)
 
                     if not isinstance(arguments, dict):
-                        raise ValueError("Tool arguments must be an object")
+                        raise ValueError(
+                            "Tool arguments must be an object"
+                        )
 
                     tool_result = execute_tool(
                         tool_name,
@@ -143,13 +298,17 @@ def handle_message(lid, message):
                     )
 
                 except Exception as exc:
+
                     logger.warning(
                         "AI tool execution failed (%s): %s",
                         tool_name,
                         exc,
                     )
+
                     tool_result = {
-                        "error": "This information is temporarily unavailable."
+                        "error": (
+                            "This information is temporarily unavailable."
+                        )
                     }
 
                 messages.append({
@@ -162,15 +321,37 @@ def handle_message(lid, message):
                     ),
                 })
 
-        logger.warning("AI reached maximum tool rounds for %s", lid)
+        logger.warning(
+            "AI reached maximum tool rounds for %s",
+            lid
+        )
 
     except AIProviderError:
-        logger.exception("Groq provider error for %s", lid)
+
+        logger.exception(
+            "Groq provider error for %s",
+            lid
+        )
 
     except Exception:
-        logger.exception("Unexpected AI assistant error for %s", lid)
 
-    response = _fallback_message(language)
-    save_message(lid, "assistant", response)
+        logger.exception(
+            "Unexpected AI assistant error for %s",
+            lid
+        )
+
+    # -----------------------------------------------------
+    # FALLBACK RESPONSE
+    # -----------------------------------------------------
+
+    response = format_whatsapp_message(
+        _fallback_message(language)
+    )
+
+    save_message(
+        lid,
+        "assistant",
+        response
+    )
 
     return response

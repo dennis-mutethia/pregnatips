@@ -1,3 +1,4 @@
+
 from utils.db import Db
 
 
@@ -18,14 +19,12 @@ class AIConversation:
                     cursor.execute(query, (lid, limit))
                     rows = cursor.fetchall()
 
-            rows = list(reversed(rows))
-
             return [
                 {
                     "role": row[0],
                     "content": row[1]
                 }
-                for row in rows
+                for row in reversed(rows)
             ]
 
         except Exception as exc:
@@ -43,6 +42,8 @@ class AIConversation:
                 with db.conn.cursor() as cursor:
                     cursor.execute(query, (lid, role, content))
 
+                db.conn.commit()
+
         except Exception as exc:
             print(f"AI message saving error: {exc}")
 
@@ -56,6 +57,8 @@ class AIConversation:
             with Db() as db:
                 with db.conn.cursor() as cursor:
                     cursor.execute(query, (lid,))
+
+                db.conn.commit()
 
         except Exception as exc:
             print(f"AI history clearing error: {exc}")

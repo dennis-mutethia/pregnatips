@@ -39,15 +39,16 @@ def _fallback_message(language):
     )
 
 
-def _medical_search_query(message):
+def _medical_search_query(message, context=None):
     """
     Return a general medical search topic.
 
-    Do not send personal names, phone numbers or identifying
+    Never send personal names, phone numbers or identifying
     details from a mother's WhatsApp message to the search provider.
     """
 
     text = (message or "").lower()
+    context = context or {}
 
     development_terms = (
         "baby development",
@@ -93,6 +94,9 @@ def _medical_search_query(message):
         "swelling",
         "fever",
         "vomiting",
+        "nausea",
+        "nauseous",
+        "morning sickness",
         "dizziness",
         "discharge",
         "contractions",
@@ -110,16 +114,32 @@ def _medical_search_query(message):
     )
 
     if any(term in text for term in development_terms):
+
+        week = context.get("pregnancy_week")
+
+        if week:
+            return (
+                f"fetal development and growth "
+                f"during pregnancy week {week}"
+            )
+
         return "fetal development and growth during pregnancy"
 
     if any(term in text for term in medication_terms):
-        return "medication and supplement safety during pregnancy"
+        return (
+            "medication and supplement safety during pregnancy"
+        )
 
     if any(term in text for term in symptom_terms):
-        return "pregnancy symptoms and warning signs medical guidance"
+        return (
+            "pregnancy symptoms nausea and warning signs "
+            "medical guidance"
+        )
 
     if any(term in text for term in nutrition_terms):
-        return "maternal nutrition and food safety during pregnancy"
+        return (
+            "maternal nutrition and food safety during pregnancy"
+        )
 
     return None
 
@@ -136,13 +156,14 @@ def _limit_response_words(message, maximum=MAX_RESPONSE_WORDS):
 
     shortened = " ".join(words[:maximum])
 
-    # Prefer ending at a complete sentence.
     sentence_matches = list(
         re.finditer(r'[.!?](?=\s|$)', shortened)
     )
 
     if sentence_matches:
+
         last_sentence = sentence_matches[-1].end()
+
         candidate = shortened[:last_sentence].strip()
 
         if len(candidate.split()) >= 20:
@@ -263,7 +284,12 @@ def handle_message(lid, message):
     if not message:
         return None
 
+    # -----------------------------------------------------
+    # GET AUTHORITATIVE MOTHER PROFILE
+    # -----------------------------------------------------
+
     try:
+
         context = get_current_pregnancy_context(lid)
 
     except Exception:
@@ -279,6 +305,8 @@ def handle_message(lid, message):
         return None
 
     language = _language_from_context(context)
+
+    saved_week = context.get("pregnancy_week")
 
     # -----------------------------------------------------
     # URGENT MEDICAL WARNING
@@ -308,27 +336,19 @@ def handle_message(lid, message):
         {
             "role": "system",
             "content": SYSTEM_PROMPT
-        },
-        {
-            "role": "system",
-            "content": (
-                "Saved pregnancy context for this sender:\n"
-                + json.dumps(
-                    context,
-                    default=str,
-                    ensure_ascii=False
-                )
-                + "\nUse this information when relevant. "
-                "Never expose internal database details."
-            ),
-        },
+        }
     ]
 
     # -----------------------------------------------------
     # AUTOMATIC TRUSTED MEDICAL SOURCE SEARCH
     # -----------------------------------------------------
 
-    search_query = _medical_search_query(message)
+    search_query = _medical_search_query(
+        message,
+        context
+    )
+
+    medical_sources = None
 
     if search_query:
 
@@ -349,6 +369,70 @@ def handle_message(lid, message):
                 "note": "Medical-source search unavailable."
             }
 
+    # -----------------------------------------------------
+    # PREVIOUS CONVERSATION
+    # -----------------------------------------------------
+
+    messages.extend(history)
+
+    # -----------------------------------------------------
+    # AUTHORITATIVE PROFILE INSTRUCTIONS
+    # -----------------------------------------------------
+
+    profile_instructions = (
+        "AUTHORITATIVE SAVED PREGNANCY PROFILE:\n"
+        + json.dumps(
+            context,
+            default=str,
+            ensure_ascii=False
+        )
+        + """
+
+IMPORTANT PERSONALIZATION RULES:
+
+1. The pregnancy_week in this saved profile is the
+   authoritative current pregnancy week.
+
+2. Never infer the mother's current pregnancy week
+   from previous conversations.
+
+3. Previous questions about week 15, week 20 or any
+   other pregnancy week do not mean that the mother
+   is currently in that week.
+
+4. Conversation history must NEVER override the
+   saved pregnancy profile.
+
+5. When answering personal pregnancy questions,
+   use the pregnancy_week from this profile.
+
+6. If pregnancy_week is unavailable, do not guess
+   or infer it from conversation history.
+
+7. If the mother asks about a different pregnancy
+   week for educational purposes, answer about that
+   requested week without changing her saved profile.
+
+8. Never expose internal database details.
+
+9. The saved language preference must be followed
+   even when previous conversations used another language.
+"""
+    )
+
+    # Add this AFTER conversation history so the latest
+    # authoritative profile instructions are explicit.
+    messages.append({
+        "role": "system",
+        "content": profile_instructions
+    })
+
+    # -----------------------------------------------------
+    # MEDICAL SOURCE INSTRUCTIONS
+    # -----------------------------------------------------
+
+    if medical_sources is not None:
+
         messages.append({
             "role": "system",
             "content": (
@@ -368,17 +452,14 @@ def handle_message(lid, message):
             ),
         })
 
-    messages.extend(history)
+    # -----------------------------------------------------
+    # CURRENT USER MESSAGE
+    # -----------------------------------------------------
 
-    if (
-        not history
-        or history[-1].get("content") != message
-    ):
-
-        messages.append({
-            "role": "user",
-            "content": message
-        })
+    messages.append({
+        "role": "user",
+        "content": message
+    })
 
     # -----------------------------------------------------
     # AI RESPONSE AND TOOL EXECUTION

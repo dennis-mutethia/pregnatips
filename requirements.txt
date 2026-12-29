@@ -7,3 +7,4 @@ pycryptodome
 psycopg2-binary
 requests
 wtforms
+ddgs

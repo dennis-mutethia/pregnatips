@@ -40,13 +40,6 @@ def _fallback_message(language):
 
 
 def _medical_search_query(message, context=None):
-    """
-    Return a general medical search topic.
-
-    Never send personal names, phone numbers or identifying
-    details from a mother's WhatsApp message to the search provider.
-    """
-
     text = (message or "").lower()
     context = context or {}
 
@@ -126,9 +119,7 @@ def _medical_search_query(message, context=None):
         return "fetal development and growth during pregnancy"
 
     if any(term in text for term in medication_terms):
-        return (
-            "medication and supplement safety during pregnancy"
-        )
+        return "medication and supplement safety during pregnancy"
 
     if any(term in text for term in symptom_terms):
         return (
@@ -137,36 +128,35 @@ def _medical_search_query(message, context=None):
         )
 
     if any(term in text for term in nutrition_terms):
-        return (
-            "maternal nutrition and food safety during pregnancy"
-        )
+        return "maternal nutrition and food safety during pregnancy"
 
     return None
 
 
 def _limit_response_words(message, maximum=MAX_RESPONSE_WORDS):
     """
-    Limit ordinary AI responses without shortening emergency warnings.
+    Limit response length while preserving paragraphs and line breaks.
     """
 
-    words = message.split()
+    matches = list(re.finditer(r"\S+", message))
 
-    if len(words) <= maximum:
-        return message
+    if len(matches) <= maximum:
+        return message.strip()
 
-    shortened = " ".join(words[:maximum])
+    # Preserve the original whitespace between words.
+    end_position = matches[maximum - 1].end()
+    shortened = message[:end_position].rstrip()
 
+    # Prefer a complete sentence when possible.
     sentence_matches = list(
-        re.finditer(r'[.!?](?=\s|$)', shortened)
+        re.finditer(r"[.!?](?=\s|$)", shortened)
     )
 
     if sentence_matches:
-
         last_sentence = sentence_matches[-1].end()
+        candidate = shortened[:last_sentence].rstrip()
 
-        candidate = shortened[:last_sentence].strip()
-
-        if len(candidate.split()) >= 20:
+        if len(re.findall(r"\S+", candidate)) >= 20:
             return candidate
 
     return shortened.rstrip(" ,;:") + "…"
@@ -174,7 +164,7 @@ def _limit_response_words(message, maximum=MAX_RESPONSE_WORDS):
 
 def format_whatsapp_message(message):
     """
-    Convert common Markdown formatting into WhatsApp-compatible text.
+    Convert common Markdown and inline bullets into WhatsApp formatting.
     """
 
     if not message:
@@ -186,6 +176,20 @@ def format_whatsapp_message(message):
         "\r\n",
         "\n"
     ).replace("\r", "\n")
+
+    # Move inline bullet symbols onto separate lines.
+    message = re.sub(
+        r"[ \t]*•[ \t]*",
+        "\n• ",
+        message
+    )
+
+    # Move inline numbered list items onto separate lines.
+    message = re.sub(
+        r"[ \t]+(?=\d+[.)]\s)",
+        "\n",
+        message
+    )
 
     lines = message.split("\n")
     output = []
@@ -211,10 +215,7 @@ def format_whatsapp_message(message):
                 for cell in stripped.strip("|").split("|")
             ]
 
-            cells = [
-                cell for cell in cells
-                if cell
-            ]
+            cells = [cell for cell in cells if cell]
 
             if not cells:
                 continue
@@ -226,13 +227,8 @@ def format_whatsapp_message(message):
             for index, value in enumerate(cells):
 
                 if index < len(table_headers):
-
                     heading = table_headers[index]
-
-                    output.append(
-                        f"• *{heading}:* {value}"
-                    )
-
+                    output.append(f"• *{heading}:* {value}")
                 else:
                     output.append(f"• {value}")
 
@@ -269,6 +265,7 @@ def format_whatsapp_message(message):
 
     message = "\n".join(output)
 
+    # Remove excessive blank lines.
     message = re.sub(
         r"\n{3,}",
         "\n\n",
@@ -289,24 +286,19 @@ def handle_message(lid, message):
     # -----------------------------------------------------
 
     try:
-
         context = get_current_pregnancy_context(lid)
 
     except Exception:
-
         logger.exception(
             "Could not retrieve pregnancy context for %s",
             lid
         )
-
         return _fallback_message("en")
 
     if not context.get("subscribed"):
         return None
 
     language = _language_from_context(context)
-
-    saved_week = context.get("pregnancy_week")
 
     # -----------------------------------------------------
     # URGENT MEDICAL WARNING
@@ -322,7 +314,7 @@ def handle_message(lid, message):
         return format_whatsapp_message(response)
 
     # -----------------------------------------------------
-    # SAVE USER MESSAGE AND LOAD CONVERSATION
+    # LOAD CONVERSATION
     # -----------------------------------------------------
 
     save_message(lid, "user", message)
@@ -340,7 +332,7 @@ def handle_message(lid, message):
     ]
 
     # -----------------------------------------------------
-    # AUTOMATIC TRUSTED MEDICAL SOURCE SEARCH
+    # MEDICAL SOURCE SEARCH
     # -----------------------------------------------------
 
     search_query = _medical_search_query(
@@ -353,13 +345,11 @@ def handle_message(lid, message):
     if search_query:
 
         try:
-
             medical_sources = search_medical_sources(
                 search_query
             )
 
         except Exception:
-
             logger.exception(
                 "Automatic medical search failed"
             )
@@ -376,7 +366,7 @@ def handle_message(lid, message):
     messages.extend(history)
 
     # -----------------------------------------------------
-    # AUTHORITATIVE PROFILE INSTRUCTIONS
+    # AUTHORITATIVE PREGNANCY PROFILE
     # -----------------------------------------------------
 
     profile_instructions = (
@@ -396,32 +386,27 @@ IMPORTANT PERSONALIZATION RULES:
 2. Never infer the mother's current pregnancy week
    from previous conversations.
 
-3. Previous questions about week 15, week 20 or any
-   other pregnancy week do not mean that the mother
-   is currently in that week.
+3. Previous questions about other pregnancy weeks
+   do not mean that the mother is currently in those weeks.
 
 4. Conversation history must NEVER override the
    saved pregnancy profile.
 
-5. When answering personal pregnancy questions,
-   use the pregnancy_week from this profile.
+5. For personal pregnancy questions, use the saved
+   pregnancy week when relevant.
 
-6. If pregnancy_week is unavailable, do not guess
-   or infer it from conversation history.
+6. If the pregnancy week is unavailable, do not guess.
 
-7. If the mother asks about a different pregnancy
-   week for educational purposes, answer about that
-   requested week without changing her saved profile.
+7. If the mother asks about a different pregnancy week
+   for educational purposes, answer about that week
+   without changing her saved profile.
 
 8. Never expose internal database details.
 
-9. The saved language preference must be followed
-   even when previous conversations used another language.
+9. Always follow the saved language preference.
 """
     )
 
-    # Add this AFTER conversation history so the latest
-    # authoritative profile instructions are explicit.
     messages.append({
         "role": "system",
         "content": profile_instructions
@@ -443,12 +428,12 @@ IMPORTANT PERSONALIZATION RULES:
                     ensure_ascii=False
                 )
                 + "\n\n"
-                "Use these results carefully. Search snippets are not "
-                "full articles or independently verified clinical "
-                "guidance. Do not invent measurements or statistics. "
-                "If the sources do not establish a precise fact, "
-                "do not provide a guessed figure. Explain uncertainty "
-                "briefly. Never claim to have read the full article."
+                "Search snippets are not full articles or "
+                "independently verified clinical guidance. "
+                "Do not invent measurements or statistics. "
+                "If sources do not establish a precise fact, "
+                "do not provide a guessed figure. Never claim "
+                "to have read the full article."
             ),
         })
 
@@ -477,10 +462,6 @@ IMPORTANT PERSONALIZATION RULES:
 
             tool_calls = result.get("tool_calls") or []
 
-            # ---------------------------------------------
-            # FINAL AI RESPONSE
-            # ---------------------------------------------
-
             if not tool_calls:
 
                 response = (
@@ -501,10 +482,6 @@ IMPORTANT PERSONALIZATION RULES:
                 )
 
                 return response
-
-            # ---------------------------------------------
-            # PROCESS TOOL CALLS
-            # ---------------------------------------------
 
             messages.append({
                 "role": "assistant",
@@ -567,14 +544,12 @@ IMPORTANT PERSONALIZATION RULES:
         )
 
     except AIProviderError:
-
         logger.exception(
             "Groq provider error for %s",
             lid
         )
 
     except Exception:
-
         logger.exception(
             "Unexpected AI assistant error for %s",
             lid

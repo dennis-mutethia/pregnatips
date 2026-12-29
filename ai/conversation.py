@@ -6,11 +6,13 @@ class AIConversation:
 
     def get_history(self, lid, limit=10):
         query = """
-            SELECT role, content
-            FROM ai_conversations
-            WHERE lid = %s
-            ORDER BY created_at DESC
-            LIMIT %s
+            SELECT m.role, m.content
+            FROM ai_messages m
+            JOIN ai_conversations c
+                ON c.id = m.conversation_id
+            WHERE c.lid = %s
+            ORDER BY m.created_at DESC
+            LIMIT %s;
         """
 
         try:
@@ -29,30 +31,48 @@ class AIConversation:
             return []
 
     def save_message(self, lid, role, content):
-        query = """
-            INSERT INTO ai_conversations (lid, role, content)
-            VALUES (%s, %s, %s)
-        """
-
         try:
             with Db() as db:
                 with db.conn.cursor() as cursor:
-                    cursor.execute(query, (lid, role, content))
+                    cursor.execute(
+                        """
+                        INSERT INTO ai_conversations (lid)
+                        VALUES (%s)
+                        ON CONFLICT (lid)
+                        DO UPDATE SET updated_at = NOW()
+                        RETURNING id;
+                        """,
+                        (lid,),
+                    )
+
+                    conversation_id = cursor.fetchone()[0]
+
+                    cursor.execute(
+                        """
+                        INSERT INTO ai_messages
+                            (conversation_id, role, content)
+                        VALUES (%s, %s, %s);
+                        """,
+                        (conversation_id, role, content),
+                    )
+
                 db.conn.commit()
 
         except Exception as exc:
             print(f"AI message saving error: {exc}")
 
     def clear_history(self, lid):
-        query = """
-            DELETE FROM ai_conversations
-            WHERE lid = %s
-        """
-
         try:
             with Db() as db:
                 with db.conn.cursor() as cursor:
-                    cursor.execute(query, (lid,))
+                    cursor.execute(
+                        """
+                        DELETE FROM ai_conversations
+                        WHERE lid = %s;
+                        """,
+                        (lid,),
+                    )
+
                 db.conn.commit()
 
         except Exception as exc:

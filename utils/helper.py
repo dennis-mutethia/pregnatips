@@ -712,12 +712,12 @@ def get_tip(day, language="en"):
     get_tip() return structure.
 
     Kiswahili falls back to English if translation is missing.
+    Appends an invitation to chat with PregnaTips.
     """
 
     try:
         with Db() as db:
             with db.conn.cursor() as cursor:
-
                 cursor.execute("""
                     SELECT
                         CASE
@@ -732,7 +732,31 @@ def get_tip(day, language="en"):
                     WHERE day = %s;
                 """, (language, day))
 
-                return cursor.fetchone()
+                result = cursor.fetchone()
+
+                if not result:
+                    return None
+
+                tip = result[0] or ""
+
+                if language == "sw":
+                    footer = (
+                        "\n\n💬 *Una swali au jambo linalokusumbua?*\n"
+                        "Jibu ujumbe huu moja kwa moja na uzungumze "
+                        "na PregnaTips kupitia WhatsApp. "
+                        "Tuko hapa kukusaidia katika safari yako "
+                        "ya ujauzito. ❤️"
+                    )
+                else:
+                    footer = (
+                        "\n\n💬 *Have a question or concern?*\n"
+                        "Simply reply to this message and chat "
+                        "directly with PregnaTips on WhatsApp. "
+                        "We're here to support you throughout "
+                        "your pregnancy. ❤️"
+                    )
+
+                return (tip.rstrip() + footer,)
 
     except psycopg2.Error as db_err:
         logger.exception(
@@ -740,7 +764,7 @@ def get_tip(day, language="en"):
             db_err
         )
         return None
-
+                           
 
 def get_tip_for_mother(mother):
     # Original tuple structure:

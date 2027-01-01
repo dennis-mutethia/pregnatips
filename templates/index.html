@@ -156,6 +156,16 @@
   .cta { background: var(--plum); color: #fff; text-align: center; }
   .cta h2 { color: #fff; }
   .cta p { margin-inline: auto; color: #D9C3DD; }
+
+.chat-body {
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.bubble {
+  font-size: .88rem;
+  line-height: 1.5;
+}
 </style>
 {% endblock %}
 
@@ -179,10 +189,39 @@
       <div class="screen">
         <div class="chat-top"><span class="avatar">💗</span> Pregnatips</div>
         <div class="chat-body">
-          <div class="bubble me">Week 8<time>07:02</time></div>
-          <div class="bubble bot">Welcome to Pregnatips 💗 You'll receive one tip every day, starting from week 8. Healthy Mama, Happy Baby!<time>07:02</time></div>
-          <div class="bubble bot"><strong>Day 57 · Week 8</strong><br>Small, frequent meals can ease morning sickness. Keep dry crackers or a banana by your bed and nibble before you stand up.<time>07:00 next day</time></div>
-        </div>
+  <div class="bubble me">
+    Week 8
+    <time>07:02</time>
+  </div>
+
+  <div class="bubble bot">
+    Welcome to Pregnatips 💗 You'll receive one tip every day, starting from week 8.
+    Healthy Mama, Happy Baby!
+    <time>07:02</time>
+  </div>
+
+  <div class="bubble bot">
+    <strong>Day 57 · Week 8</strong><br>
+    Small, frequent meals can ease morning sickness.
+    Keep dry crackers or a banana by your bed and nibble before you stand up.
+    <time>07:00</time>
+  </div>
+
+  <div class="bubble me">
+    Is it normal to feel nauseous every morning?
+    <time>09:15</time>
+  </div>
+
+  <div class="bubble bot">
+    Yes 💗 Morning sickness is common during early pregnancy.
+    Try eating small, frequent meals, drinking enough water and avoiding foods or smells that trigger nausea.
+
+    If you cannot keep fluids down, feel dizzy or are passing very little urine, contact your healthcare provider promptly.
+
+    Remember, every pregnancy is different. ❤️
+    <time>09:15</time>
+  </div>
+</div>
       </div>
     </div>
   </div>
